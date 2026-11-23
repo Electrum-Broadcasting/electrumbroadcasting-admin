@@ -1,0 +1,212 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const Module = require("node:module");
+const ts = require("typescript");
+const { NextRequest, NextResponse } = require("next/server");
+const { getMiddlewareMatchers } = require("next/dist/build/analysis/get-page-static-info");
+
+const root = path.resolve(__dirname, "..");
+const env = {
+  SUPABASE_URL: "http://127.0.0.1:12345",
+  SUPABASE_ANON_KEY: "synthetic-anon",
+  SUPABASE_SERVICE_ROLE_KEY: "synthetic-service",
+};
+
+function load(file, mocks) {
+  const filename = path.join(root, file);
+  const mod = new Module(filename, module);
+  mod.filename = filename;
+  mod.paths = Module._nodeModulePaths(path.dirname(filename));
+  const original = mod.require.bind(mod);
+  mod.require = (id) => Object.hasOwn(mocks, id) ? mocks[id] : original(id);
+  mod._compile(ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  }).outputText, filename);
+  return mod.exports;
+}
+
+function middlewareFixture({ user = { id: "synthetic-user" }, admin = { role: "CEO", status: "active" },
+  adminError = null, refresh = true, refreshError = null } = {}) {
+  const observed = [];
+  const middleware = load("middleware.ts", {
+    "next/server": { NextResponse },
+    "@/lib/supabase/env": env,
+    "@supabase/ssr": {
+      createServerClient(_url, _key, { cookies }) {
+        return { auth: {
+          async getSession() {
+            observed.push(cookies.get("session"));
+            if (refresh) cookies.set("session", "refreshed", { path: "/", httpOnly: true });
+            return { data: { session: null }, error: refreshError };
+          },
+          async getUser() { return { data: { user }, error: user ? null : new Error("invalid user") }; },
+        } };
+      },
+    },
+    "@supabase/supabase-js": {
+      createClient() {
+        return { from() { return { select() { return this; }, eq() { return this; },
+          async maybeSingle() { return { data: admin, error: adminError }; } }; } };
+      },
+    },
+  });
+  const req = new NextRequest("http://localhost/admin/cities/example/safety", {
+    headers: { cookie: "session=old" },
+  });
+  return { ...middleware, req, observed };
+}
+
+test("middleware matcher covers admin paths but not public, city, callback or API paths", () => {
+  const { config } = middlewareFixture();
+  const matchers = getMiddlewareMatchers(config.matcher, {});
+  const matches = (url) => matchers.some(({ regexp }) => new RegExp(regexp).test(url));
+  for (const url of ["/admin", "/admin/CEO", "/admin/cities/example/safety"]) assert.ok(matches(url), url);
+  for (const url of ["/", "/login", "/seattle/places", "/cities/seattle", "/about", "/auth/callback", "/api/public/content"]) {
+    assert.equal(matches(url), false, url);
+  }
+});
+
+test("middleware reads the request session and writes refreshed cookies to normal responses", async () => {
+  const f = middlewareFixture();
+  const response = await f.middleware(f.req);
+  assert.deepEqual(f.observed, ["old"]);
+  assert.equal(response.status, 200);
+  assert.equal(response.cookies.get("session").value, "refreshed");
+  assert.equal(response.cookies.get("session").httpOnly, true);
+  assert.equal(f.req.cookies.get("session").value, "old");
+});
+
+test("baseline: middleware continues after getSession returns a refresh error", async () => {
+  const f = middlewareFixture({ refresh: false, refreshError: new Error("synthetic refresh failure") });
+  const response = await f.middleware(f.req);
+  assert.equal(response.status, 200);
+  assert.equal(response.cookies.get("session"), undefined);
+});
+
+test("baseline: safety redirects and errors discard cookies written to the original response", async () => {
+  for (const [options, expected] of [
+    [{ user: null }, 307],
+    [{ admin: { role: "EDITOR", status: "active" } }, 403],
+    [{ adminError: { message: "synthetic database error" } }, 500],
+  ]) {
+    const f = middlewareFixture(options);
+    const original = console.error;
+    console.error = () => {};
+    let response;
+    try { response = await f.middleware(f.req); } finally { console.error = original; }
+    assert.equal(response.status, expected);
+    assert.equal(response.cookies.get("session"), undefined);
+  }
+});
+
+test("admin context verifies identity and rejects inactive administrators", async () => {
+  let active = true;
+  let verified = 0;
+  const context = load("lib/admin/context.ts", {
+    "@/lib/supabase/env": env,
+    "@/lib/supabase/server": { createSupabaseServerClient: () => ({ auth: {
+      async getUser() { verified++; return { data: { user: { id: "synthetic-user", email: "u@example.test" } }, error: null }; },
+    } }) },
+    "@supabase/supabase-js": { createClient: () => ({ from: () => ({
+      select() { return this; }, eq() { return this; },
+      async maybeSingle() { return { data: { id: "admin", auth_uid: "synthetic-user",
+        role: "CEO", status: active ? "active" : "inactive", city_ids: [] }, error: null }; },
+    }) }) },
+  });
+  const success = await context.resolveAdminContext();
+  assert.equal(success.ok, true);
+  assert.equal(success.admin.role, "CEO");
+  active = false;
+  assert.deepEqual(await context.resolveAdminContext(), { ok: false, reason: "inactive" });
+  assert.equal(verified, 2);
+});
+
+test("both shared adapters attempt writes and removals, which fail in a read-only render store", () => {
+  for (const name of ["createSupabaseServerClient", "createSupabaseServerActionClient"]) {
+    let adapter;
+    const server = load("lib/supabase/server.ts", {
+      "@/lib/supabase/env": env,
+      "./env": env,
+      "next/headers": { cookies: () => ({
+        get: () => ({ value: "old" }),
+        set: () => { throw new Error("Cookies can only be modified in a Server Action or Route Handler"); },
+      }) },
+      "@supabase/ssr": { createServerClient: (_url, _key, options) => { adapter = options.cookies; return {}; } },
+    });
+    server[name]();
+    assert.equal(adapter.get("session"), "old");
+    assert.throws(() => adapter.set("session", "new", {}), /Cookies can only be modified/);
+    assert.throws(() => adapter.remove("session", {}), /Cookies can only be modified/);
+  }
+});
+
+test("shared writable client forwards set and remove cookie options in route/action stores", () => {
+  const writes = [];
+  let adapter;
+  const server = load("lib/supabase/server.ts", {
+    "./env": env,
+    "next/headers": { cookies: () => ({ get: () => ({ value: "old" }), set: (...args) => writes.push(args) }) },
+    "@supabase/ssr": { createServerClient: (_url, _key, options) => { adapter = options.cookies; return {}; } },
+  });
+  server.createSupabaseServerClient();
+  adapter.set("session", "new", { path: "/", httpOnly: true });
+  adapter.remove("session", { path: "/", maxAge: 0 });
+  assert.deepEqual(writes, [
+    ["session", "new", { path: "/", httpOnly: true }],
+    ["session", "", { path: "/", maxAge: 0 }],
+  ]);
+});
+
+test("login and logout use writable cookies and retain their redirects", async () => {
+  const previous = { url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY };
+  process.env.NEXT_PUBLIC_SUPABASE_URL = env.SUPABASE_URL;
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = env.SUPABASE_ANON_KEY;
+  const writes = [];
+  const actions = load("app/admin/(auth)/actions.ts", {
+    "@/lib/supabase/env": env,
+    "next/headers": { cookies: () => ({ get: () => undefined, set: (...args) => writes.push(args) }) },
+    "next/navigation": { redirect: (url) => { throw new Error(`redirect:${url}`); } },
+    "@supabase/ssr": { createServerClient: (_url, _key, { cookies }) => ({ auth: {
+      async signInWithPassword() {
+        cookies.set("session", "signed-in", { path: "/" });
+        return { data: { user: { id: "synthetic-user" } }, error: null };
+      },
+      async signOut() { cookies.remove("session", { path: "/", maxAge: 0 }); },
+    } }) },
+    "@supabase/supabase-js": { createClient: () => ({ from: () => ({
+      select() { return this; }, eq() { return this; },
+      async maybeSingle() { return { data: { status: "active" }, error: null }; },
+    }) }) },
+  });
+  try {
+    const form = new FormData();
+    form.set("email", "synthetic@example.test");
+    form.set("password", "synthetic-password");
+    form.set("next", "/admin/CEO");
+    await assert.rejects(actions.loginAdminAction(form), /redirect:\/admin\/CEO/);
+    await assert.rejects(actions.logoutAction(), /redirect:\/login/);
+    assert.deepEqual(writes.map(([name, value]) => [name, value]), [["session", "signed-in"], ["session", ""]]);
+  } finally {
+    if (previous.url === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+    else process.env.NEXT_PUBLIC_SUPABASE_URL = previous.url;
+    if (previous.key === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = previous.key;
+  }
+});
+
+test("invitation callback retains success and invalid-link redirects", async () => {
+  let verified;
+  const callback = load("app/auth/callback/route.ts", {
+    "next/server": { NextResponse },
+    "@/lib/supabase/server": { createSupabaseServerClient: () => ({ auth: {
+      async verifyOtp(params) { verified = params; return { error: null }; },
+    } }) },
+  });
+  const good = await callback.GET(new NextRequest("http://localhost/auth/callback?token_hash=synthetic&type=invite"));
+  assert.equal(new URL(good.headers.get("location")).pathname, "/set-password");
+  assert.deepEqual(verified, { token_hash: "synthetic", type: "invite" });
+  const bad = await callback.GET(new NextRequest("http://localhost/auth/callback?type=invite"));
+  assert.equal(new URL(bad.headers.get("location")).pathname, "/login");
+});
