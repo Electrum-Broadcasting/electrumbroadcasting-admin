@@ -1,6 +1,6 @@
 "use client";
 
-import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminShellTitle } from "@/components/admin/AdminShellTitle";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { saveStory } from "@/lib/stories/saveStory";
@@ -32,12 +32,7 @@ export default function NewStoryPage() {
   }
 
   return (
-    <AdminShell
-      email={null}
-      role="CITY_ADMIN"
-      title="Create Story"
-      cityName=""
-    >
+    <><AdminShellTitle title="Create Story" />
       <div className="space-y-6">
         <StoryBasicsForm title={""} setTitle={function (value: string): void {
           throw new Error("Function not implemented.");
@@ -85,6 +80,6 @@ export default function NewStoryPage() {
           throw new Error("Function not implemented.");
         } } />
       </div>
-    </AdminShell>
+    </>
   );
 }

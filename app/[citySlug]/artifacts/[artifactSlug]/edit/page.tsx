@@ -148,7 +148,7 @@ export default function EditArtifactPage({
   return (
     <div className="p-6 space-y-6 max-w-3xl">
       <h1 className="text-3xl font-bold">Edit Artifact</h1>
-      <a className="text-blue-600 underline" href={`/${citySlug}/panoramas/artifact/${artifactId}`}>Manage panoramas</a>
+      <a className="civic-action-utility" href={`/${citySlug}/panoramas/artifact/${artifactId}`}>Manage panoramas</a>
       {mutation.error && <p role="alert">{mutation.error}</p>}
       {relationshipsError && <p role="alert">{relationshipsError}</p>}
       {mutation.message && <p role="status">{mutation.message}</p>}
@@ -257,26 +257,26 @@ export default function EditArtifactPage({
         /></fieldset>}
 
         {/* Actions */}
-        {mutation.actions?.canEdit && <button
-          onClick={handleSave}
-          disabled={mutation.busy || mutation.unconfirmed}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-        >
-          Save Metadata
-        </button>}
-
-        {mutation.actions?.canEdit && relationshipsLoaded && <button
-          onClick={() => mutation.saveLinks(() => saveCivicRelationships(supabase, "artifact", artifactId, selectedRelationships))}
-          disabled={mutation.busy || mutation.unconfirmed}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-        >Save Relationships</button>}
-
-        <button
-          onClick={() => router.push(`/${citySlug}/artifacts`)}
-          className="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400"
-        >
-          Cancel
-        </button>
+        <div className="civic-action-bar">
+          {mutation.actions?.canEdit && <button
+            onClick={handleSave}
+            disabled={mutation.busy || mutation.unconfirmed}
+            className="civic-action-primary"
+          >
+            Save Metadata
+          </button>}
+          {mutation.actions?.canEdit && relationshipsLoaded && <button
+            onClick={() => mutation.saveLinks(() => saveCivicRelationships(supabase, "artifact", artifactId, selectedRelationships))}
+            disabled={mutation.busy || mutation.unconfirmed}
+            className="civic-action-secondary"
+          >Save Relationships</button>}
+          <button
+            onClick={() => router.push(`/${citySlug}/artifacts`)}
+            className="civic-action-navigation"
+          >
+            Cancel
+          </button>
+        </div>
       </div>
     </div>
   );

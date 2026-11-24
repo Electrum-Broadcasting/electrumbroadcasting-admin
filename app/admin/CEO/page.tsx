@@ -1,13 +1,9 @@
-import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminShellTitle } from "@/components/admin/AdminShellTitle";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { CEOMetrics } from "@/components/admin/CEOMetrics";
-import { getAdminContext } from "@/lib/admin/context";
 
 export default async function CEODashboardPage() {
   const supabase = createSupabaseServerClient();
-
-  // Secure authenticated session check (reads the admin_session cookie)
-  const { email, role } = await getAdminContext();
 
   // 1. Last 20 published stories
   const { data: recentStories, error: storiesError } = await supabase
@@ -25,7 +21,7 @@ export default async function CEODashboardPage() {
     .limit(20);
 
   return (
-    <AdminShell email={email} role={role} title="CEO Dashboard">
+    <><AdminShellTitle title="CEO Dashboard" />
       <div className="space-y-6">
         {storiesError || logsError ? (
           <div
@@ -101,6 +97,6 @@ export default async function CEODashboardPage() {
           )}
         </section>
       </div>
-    </AdminShell>
+    </>
   );
 }

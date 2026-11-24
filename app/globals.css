@@ -4,6 +4,27 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  .civic-action-bar {
+    @apply flex flex-wrap items-center gap-3;
+  }
+  .civic-action-primary, .civic-action-secondary, .civic-action-navigation, .civic-action-utility {
+    @apply inline-flex min-h-10 items-center justify-center rounded-md border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .civic-action-primary {
+    @apply border-blue-700 bg-blue-700 text-white hover:bg-blue-800;
+  }
+  .civic-action-secondary, .civic-action-utility {
+    @apply border-slate-400 bg-white text-slate-900 hover:bg-slate-100;
+  }
+  .civic-action-navigation {
+    @apply border-slate-300 bg-slate-100 text-slate-900 hover:bg-slate-200;
+  }
+  .civic-create-intro {
+    @apply rounded-md border border-slate-300 bg-white p-4 text-sm text-slate-800;
+  }
+}
+
 :root {
   --muted: #e2e8f0;
 }

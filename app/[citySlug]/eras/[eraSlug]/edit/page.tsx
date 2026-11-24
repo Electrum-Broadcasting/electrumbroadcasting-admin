@@ -84,23 +84,21 @@ export default function EditEraPage({ params }: EditEraPageProps) {
           onChange={(e) => setDescription(e.target.value)}
         />
 
-        {mutation.actions?.canEdit && <button
-          onClick={handleSave}
-          disabled={mutation.busy || mutation.unconfirmed}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-        >
-          Save Metadata
-        </button>}
-
-
-        <button
-  onClick={() => router.push(`/${citySlug}/eras`)}
-  className="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400"
->
-  Cancel
-</button>
-
-        
+        <div className="civic-action-bar">
+          {mutation.actions?.canEdit && <button
+            onClick={handleSave}
+            disabled={mutation.busy || mutation.unconfirmed}
+            className="civic-action-primary"
+          >
+            Save Metadata
+          </button>}
+          <button
+            onClick={() => router.push(`/${citySlug}/eras`)}
+            className="civic-action-navigation"
+          >
+            Cancel
+          </button>
+        </div>
       </div>
     </div>
   );

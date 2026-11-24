@@ -1,11 +1,9 @@
-import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminShellTitle } from "@/components/admin/AdminShellTitle";
 import { ThemeStatusBadge } from "@/components/admin/themes/ThemeStatusBadge";
-import { getAdminContext } from "@/lib/admin/context";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import Link from "next/link";
 
 export default async function ThemesListPage() {
-  const { email, role } = await getAdminContext();
   const supabase = createSupabaseServerClient();
 
   const [{ data: cities, error: cityError }, { data: themes, error: themeError }] = await Promise.all([
@@ -19,7 +17,7 @@ export default async function ThemesListPage() {
   const loadError = cityError ?? themeError;
 
   return (
-    <AdminShell email={email} role={role} title="Themes">
+    <><AdminShellTitle title="Themes" />
       <div className="space-y-5">
         <div>
           <h2 className="text-xl font-semibold tracking-tight">City themes</h2>
@@ -68,6 +66,6 @@ export default async function ThemesListPage() {
           )}
         </div>
       </div>
-    </AdminShell>
+    </>
   );
 }

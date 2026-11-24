@@ -1,9 +1,7 @@
-import { AdminShell } from "@/components/admin/AdminShell";
-import { getAdminContext } from "@/lib/admin/context";
+import { AdminShellTitle } from "@/components/admin/AdminShellTitle";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function ModerationQueuePage() {
-  const { email, role } = await getAdminContext();
   const supabase = createSupabaseServerClient();
 
   const { data: queue } = await supabase
@@ -20,7 +18,7 @@ export default async function ModerationQueuePage() {
     .order("created_at", { ascending: false });
 
   return (
-    <AdminShell email={email} role={role} title="Moderation Queue">
+    <><AdminShellTitle title="Moderation Queue" />
       <h2 className="text-xl font-semibold text-ink mb-6">Moderation Queue</h2>
 
       <div className="rounded-lg border border-slate-200 overflow-hidden">
@@ -69,6 +67,6 @@ export default async function ModerationQueuePage() {
           </tbody>
         </table>
       </div>
-    </AdminShell>
+    </>
   );
 }

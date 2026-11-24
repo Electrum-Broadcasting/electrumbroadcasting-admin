@@ -51,7 +51,7 @@ export default function CreateNeighborhoodPage({ params }: { params: { citySlug:
     <div className="p-6 space-y-6 max-w-3xl">
       <h1 className="text-3xl font-bold">Create Neighborhood</h1>
       {mutation.error && <p role="alert">{mutation.error}</p>}
-      <p>Neighborhoods are created pending and unpublished.</p>
+      <p className="civic-create-intro">Neighborhoods are created pending and unpublished.</p>
 
       <div className="space-y-8">
         <input
@@ -75,20 +75,21 @@ export default function CreateNeighborhoodPage({ params }: { params: { citySlug:
           onChange={(e) => setDescription(e.target.value)}
         />
 
-        <button
-          onClick={handleCreate}
-          disabled={mutation.busy || mutation.unconfirmed || !cityId}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-        >
-          Create Neighborhood
-        </button>
-
-        <button
-          onClick={() => router.push(`/${citySlug}/neighborhoods`)}
-          className="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400"
-        >
-          Cancel
-        </button>
+        <div className="civic-action-bar">
+          <button
+            onClick={handleCreate}
+            disabled={mutation.busy || mutation.unconfirmed || !cityId}
+            className="civic-action-primary"
+          >
+            Create Neighborhood
+          </button>
+          <button
+            onClick={() => router.push(`/${citySlug}/neighborhoods`)}
+            className="civic-action-navigation"
+          >
+            Cancel
+          </button>
+        </div>
       </div>
     </div>
   );

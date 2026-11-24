@@ -1,5 +1,4 @@
-import { AdminShell } from "@/components/admin/AdminShell";
-import { requirePlatformAdmin } from "@/lib/admin/guards";
+import { AdminShellTitle } from "@/components/admin/AdminShellTitle";
 import Link from "next/link";
 import { ToastBoundary } from "@/components/ui/ToastBoundary";
 import { getAdminUserForManagement } from "@/lib/admin/user-management";
@@ -12,17 +11,16 @@ export default async function DeleteUserPage({
   params: { id: string };
   searchParams: { error?: string };
 }) {
-  const admin = await requirePlatformAdmin();
   const user = await getAdminUserForManagement(params.id);
 
   if (!user) {
     return (
-      <AdminShell email={admin.email} role={admin.role} title="User Not Found">
+      <><AdminShellTitle title="User Not Found" />
         <p className="text-red-600">User not found.</p>
         <Link href="/admin/CEO/users" className="text-ink underline">
           Back to Users
         </Link>
-      </AdminShell>
+      </>
     );
   }
 
@@ -30,7 +28,7 @@ export default async function DeleteUserPage({
     <ToastBoundary
       toast={searchParams.error ? decodeURIComponent(searchParams.error) : undefined}
     >
-      <AdminShell email={admin.email} role={admin.role} title="Delete User">
+      <><AdminShellTitle title="Delete User" />
         <h1 className="text-xl font-semibold text-ink mb-4">
           Delete User: {user.email}
         </h1>
@@ -58,7 +56,7 @@ export default async function DeleteUserPage({
             Cancel
           </Link>
         </div>
-      </AdminShell>
+      </>
     </ToastBoundary>
   );
 }

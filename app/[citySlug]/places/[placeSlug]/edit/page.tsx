@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@/lib/supabase/client";
+import CivicLifecycleControls from "@/components/admin/CivicLifecycleControls";
 
 const supabase = createBrowserClient();
 
@@ -73,7 +74,11 @@ export default function EditPlacePage({
   if (loading) return <div className="p-6">Loading…</div>;
   if (!place) return <div className="p-6">Place not found</div>;
   if (!actions) {
-    return <div className="p-6">{authorizationError || "Unable to load Place permissions."}</div>;
+    return <div className="p-6 space-y-6 max-w-3xl">
+      <h1 className="text-3xl font-bold">Edit Place</h1>
+      <p role="alert">{authorizationError || "Unable to load Place permissions."}</p>
+      <CivicLifecycleControls actions={null} busy={false} unconfirmed={false} transition={() => {}} error={authorizationError || "Unable to load Place permissions."} />
+    </div>;
   }
 
   async function runLifecycleAction(action: "approve" | "hide" | "restore") {
@@ -125,10 +130,8 @@ export default function EditPlacePage({
   return (
     <div className="p-6 space-y-6 max-w-3xl">
       <h1 className="text-3xl font-bold">Edit Place</h1>
-      <a className="text-blue-600 underline" href={`/${citySlug}/panoramas/place/${place.id}`}>Manage panoramas</a>
-      <p className="text-gray-600">
-        Status: {place.status || "—"} · Published: {place.is_published ? "Yes" : "No"}
-      </p>
+      <a className="civic-action-utility" href={`/${citySlug}/panoramas/place/${place.id}`}>Manage panoramas</a>
+      <CivicLifecycleControls actions={actions} busy={false} unconfirmed={false} transition={runLifecycleAction} />
 
       {actions.canEdit && <div className="space-y-4">
         <input
@@ -203,43 +206,13 @@ export default function EditPlacePage({
           ))}
         </select>
 
-        <button
-          className="bg-blue-600 text-white px-4 py-2 rounded"
-          onClick={save}
-        >
-          Save Changes
-        </button>
-
       </div>}
 
-      <div className="flex gap-3">
-        {actions.canApprove && (
-          <button
-            onClick={() => runLifecycleAction("approve")}
-            className="bg-green-700 text-white px-4 py-2 rounded hover:bg-green-800"
-          >
-            Approve
-          </button>
-        )}
-        {actions.canHide && (
-          <button
-            onClick={() => runLifecycleAction("hide")}
-            className="bg-amber-600 text-white px-4 py-2 rounded hover:bg-amber-700"
-          >
-            Hide Place
-          </button>
-        )}
-        {actions.canRestore && (
-          <button
-            onClick={() => runLifecycleAction("restore")}
-            className="bg-indigo-700 text-white px-4 py-2 rounded hover:bg-indigo-800"
-          >
-            Restore to Pending
-          </button>
-        )}
+      <div className="civic-action-bar">
+        {actions.canEdit && <button className="civic-action-primary" onClick={save}>Save Changes</button>}
         <button
           onClick={() => router.push(`/${citySlug}/places`)}
-          className="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400"
+          className="civic-action-navigation"
         >
           Cancel
         </button>

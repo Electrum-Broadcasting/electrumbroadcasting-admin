@@ -1,4 +1,4 @@
-import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminShellTitle } from "@/components/admin/AdminShellTitle";
 import { getAdminContext } from "@/lib/admin/context";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -124,7 +124,7 @@ export default async function SafetyPage({
   const signalsHasNext = (signalRows?.length ?? 0) > PAGE_SIZE;
 
   return (
-    <AdminShell email={admin.email} role={admin.role} title="Safety Dashboard">
+    <><AdminShellTitle title="Safety Dashboard" />
       <div className="space-y-10">
         <h1 className="text-xl font-semibold text-ink">Safety Dashboard</h1>
 
@@ -233,6 +233,6 @@ export default async function SafetyPage({
           />
         </section>
       </div>
-    </AdminShell>
+    </>
   );
 }

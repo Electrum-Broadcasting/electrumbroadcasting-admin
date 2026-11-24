@@ -122,14 +122,14 @@ function EditMomentForm({
   return (
     <div className="p-6 space-y-6 max-w-3xl">
       <h1 className="text-3xl font-bold">Edit Moment</h1>
-      <a className="text-blue-600 underline" href={`/${citySlug}/panoramas/moment/${moment.id}`}>Manage panoramas</a>
+      <a className="civic-action-utility" href={`/${citySlug}/panoramas/moment/${moment.id}`}>Manage panoramas</a>
       {mutation.error && <p role="alert">{mutation.error}</p>}
       {validationError && <p role="alert">{validationError}</p>}
       {!initialData.relationshipsLoaded && <p role="alert">{initialData.relationshipsError || "Unable to load relationships."} Relationship changes are disabled.</p>}
       {mutation.message && <p role="status">{mutation.message}</p>}
       {relationshipMessage && <p role="status">{relationshipMessage}</p>}
       <p>Metadata and relationships are saved separately.</p>
-      <CivicLifecycleControls {...mutation} busy={mutation.busy || relationshipPending} />
+      <CivicLifecycleControls {...mutation} busy={mutation.busy || relationshipPending} processing={mutation.busy} />
 
       <MomentBasicsForm
         title={title}
@@ -180,23 +180,25 @@ function EditMomentForm({
         onChange={setSelectedRelationships}
       /></fieldset>}
 
-      {mutation.actions?.canEdit && <button
-        onClick={handleSave}
-        disabled={mutation.busy || mutation.unconfirmed || relationshipPending}
-        className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-      >
-        Save Metadata
-      </button>}
-      {mutation.actions?.canEdit && initialData.relationshipsLoaded && <button
-        onClick={handleRelationships}
-        disabled={mutation.busy || mutation.unconfirmed}
-        className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-      >{relationshipPending ? "Retry Relationships" : "Save Relationships"}</button>}
-      <button onClick={() => {
-        if (!relationshipPending || confirm("The Moment relationship save is unconfirmed. Leaving loses its retry key. Leave anyway?")) {
-          router.push(`/${citySlug}/moments`);
-        }
-      }}>Cancel</button>
+      <div className="civic-action-bar">
+        {mutation.actions?.canEdit && <button
+          onClick={handleSave}
+          disabled={mutation.busy || mutation.unconfirmed || relationshipPending}
+          className="civic-action-primary"
+        >
+          Save Metadata
+        </button>}
+        {mutation.actions?.canEdit && initialData.relationshipsLoaded && <button
+          onClick={handleRelationships}
+          disabled={mutation.busy || mutation.unconfirmed}
+          className="civic-action-secondary"
+        >{relationshipPending ? "Retry Relationships" : "Save Relationships"}</button>}
+        <button className="civic-action-navigation" onClick={() => {
+          if (!relationshipPending || confirm("The Moment relationship save is unconfirmed. Leaving loses its retry key. Leave anyway?")) {
+            router.push(`/${citySlug}/moments`);
+          }
+        }}>Cancel</button>
+      </div>
     </div>
   );
 }

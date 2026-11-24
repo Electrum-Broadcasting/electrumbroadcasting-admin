@@ -1,13 +1,11 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminShellTitle } from "@/components/admin/AdminShellTitle";
 import { CEOStoriesPanel } from "@/components/admin/CEO/stories/StoriesPanel";
-import { getAdminContext } from "@/lib/admin/context";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function CEOStoriesPage() {
-  const admin = await getAdminContext();
   const supabase = createSupabaseServerClient();
 
   const { data: stories } = await supabase
@@ -43,8 +41,8 @@ export default async function CEOStoriesPage() {
   .order("created_at", { ascending: false });
 
   return (
-    <AdminShell email={admin.email} role={admin.role} title="Stories">
+    <><AdminShellTitle title="Stories" />
       <CEOStoriesPanel stories={stories ?? []} />
-    </AdminShell>
+    </>
   );
 }

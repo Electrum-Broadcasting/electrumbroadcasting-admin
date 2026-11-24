@@ -213,11 +213,13 @@ test("edit form separates metadata PATCH from state-gated lifecycle actions", as
   const pushes = [];
   let status = "pending";
   const selector = () => null;
+  const lifecycleControls = () => null;
   const mocks = {
     react,
     "next/navigation": { useRouter: () => ({ push: (url) => pushes.push(url) }) },
     "@/lib/supabase/client": { createBrowserClient: () => client },
     "@/components/relationships/RelationshipSelector": { __esModule: true, default: selector },
+    "@/components/admin/CivicLifecycleControls": { __esModule: true, default: lifecycleControls },
     "@/lib/entities/entityClient": {
       ...mod.exports,
       entityRequest: async (url, init) => {
@@ -261,11 +263,13 @@ test("edit form separates metadata PATCH from state-gated lifecycle actions", as
   render();
   await new Promise((resolve) => setImmediate(resolve));
   let tree = render();
-  assert.ok(find(tree, (node) => node.type === "button" && node.props.children === "Approve"));
-  assert.equal(find(tree, (node) => node.type === "button" && node.props.children === "Hide"), undefined);
-  await find(tree, (node) => node.type === "button" && node.props.children === "Approve").props.onClick();
+  let controls = find(tree, (node) => node.type === lifecycleControls);
+  assert.equal(controls.props.actions.canApprove, true);
+  assert.equal(controls.props.actions.canHide, false);
+  await controls.props.transition("approve");
   tree = render();
-  assert.ok(find(tree, (node) => node.type === "button" && node.props.children === "Hide"));
+  controls = find(tree, (node) => node.type === lifecycleControls);
+  assert.equal(controls.props.actions.canHide, true);
   await find(tree, (node) => node.type === "button" && node.props.children === "Save Metadata").props.onClick();
   const mutationRequests = requests.filter((request) => request.init);
   assert.equal(mutationRequests[0].url, "/api/admin/civic-entities/entity-id/approve");

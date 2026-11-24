@@ -1,5 +1,4 @@
-import { AdminShell } from "@/components/admin/AdminShell";
-import { getAdminContext } from "@/lib/admin/context";
+import { AdminShellTitle } from "@/components/admin/AdminShellTitle";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type AuditLog = {
@@ -12,7 +11,6 @@ type AuditLog = {
 };
 
 export default async function AuditLogsListPage() {
-  const { email, role } = await getAdminContext();
   const supabase = createSupabaseServerClient();
 
   const { data: logs } = await supabase
@@ -23,7 +21,7 @@ export default async function AuditLogsListPage() {
     .returns<AuditLog[]>();
 
   return (
-    <AdminShell email={email} role={role} title="Audit Logs">
+    <><AdminShellTitle title="Audit Logs" />
       <h2 className="text-xl font-semibold text-ink mb-6">Audit Logs</h2>
 
       <div className="rounded-lg border border-slate-200 overflow-hidden">
@@ -69,6 +67,6 @@ export default async function AuditLogsListPage() {
           </tbody>
         </table>
       </div>
-    </AdminShell>
+    </>
   );
 }

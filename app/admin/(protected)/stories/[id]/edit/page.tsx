@@ -1,6 +1,4 @@
-// app/admin/(protected)/stories/[id]/edit/page.tsx
-
-import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminShellTitle } from "@/components/admin/AdminShellTitle";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getAdminContext } from "@/lib/admin/context";
 import AdminStoryToolbar from "@/components/admin/AdminStoryToolbar";
@@ -35,13 +33,9 @@ export default async function EditStoryPage({
   }
 
   return (
-    <AdminShell
-      email={admin.email}
-      role={admin.role}
-      title={`Edit Story: ${story.title}`}
-    >
+    <><AdminShellTitle title={`Edit Story: ${story.title}`} />
       <AdminStoryToolbar storyId={story.id} role={admin.role} />
       <EditStoryClientWrapper story={story} citySlug={citySlug} />
-    </AdminShell>
+    </>
   );
 }

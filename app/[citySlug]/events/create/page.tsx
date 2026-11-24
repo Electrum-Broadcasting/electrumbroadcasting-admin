@@ -120,7 +120,7 @@ export default function CreateEventPage({ params }: { params: { citySlug: string
     <div className="p-6 space-y-6 max-w-3xl">
       <h1 className="text-3xl font-bold">Create Event</h1>
       {mutation.error && <p role="alert">{mutation.error}</p>}
-      <p>Events are created pending and unpublished.</p>
+      <p className="civic-create-intro">Events are created pending and unpublished.</p>
       {mutation.createdId && <p>Metadata was saved. Only relationships will be retried.</p>}
 
       <div className="space-y-8">
@@ -217,20 +217,21 @@ export default function CreateEventPage({ params }: { params: { citySlug: string
   )}
 </fieldset>
 
-        <button
-          onClick={handleCreate}
-          disabled={mutation.busy || mutation.unconfirmed || !cityId}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-        >
-          {mutation.busy ? "Saving…" : mutation.createdId ? "Retry Relationships" : "Create Event"}
-        </button>
-
-        <button
-  onClick={() => router.push(`/${citySlug}/events`)}
-  className="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400"
->
-  Cancel
-</button>
+        <div className="civic-action-bar">
+          <button
+            onClick={handleCreate}
+            disabled={mutation.busy || mutation.unconfirmed || !cityId}
+            className="civic-action-primary"
+          >
+            {mutation.busy ? "Saving…" : mutation.createdId ? "Retry Relationships" : "Create Event"}
+          </button>
+          <button
+            onClick={() => router.push(`/${citySlug}/events`)}
+            className="civic-action-navigation"
+          >
+            Cancel
+          </button>
+        </div>
       </div>
     </div>
   );

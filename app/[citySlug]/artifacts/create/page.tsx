@@ -114,7 +114,7 @@ export default function CreateArtifactPage({ params }: CreateArtifactPageProps) 
     <div className="p-6 space-y-6 max-w-3xl">
       <h1 className="text-3xl font-bold">Create Artifact</h1>
       {mutation.error && <p role="alert">{mutation.error}</p>}
-      <p>Artifacts are created pending and unpublished.</p>
+      <p className="civic-create-intro">Artifacts are created pending and unpublished.</p>
       {mutation.createdId && <p>Metadata was saved. Only relationships will be retried.</p>}
 
       <div className="space-y-8">
@@ -229,20 +229,21 @@ export default function CreateArtifactPage({ params }: CreateArtifactPageProps) 
         /></fieldset>
 
         {/* Actions */}
-        <button
-          onClick={handleCreate}
-          disabled={mutation.busy || mutation.unconfirmed || !cityId}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-        >
-          {mutation.busy ? "Saving…" : mutation.createdId ? "Retry Relationships" : "Create Artifact"}
-        </button>
-
-        <button
-          onClick={() => router.push(`/${citySlug}/artifacts`)}
-          className="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400"
-        >
-          Cancel
-        </button>
+        <div className="civic-action-bar">
+          <button
+            onClick={handleCreate}
+            disabled={mutation.busy || mutation.unconfirmed || !cityId}
+            className="civic-action-primary"
+          >
+            {mutation.busy ? "Saving…" : mutation.createdId ? "Retry Relationships" : "Create Artifact"}
+          </button>
+          <button
+            onClick={() => router.push(`/${citySlug}/artifacts`)}
+            className="civic-action-navigation"
+          >
+            Cancel
+          </button>
+        </div>
       </div>
     </div>
   );

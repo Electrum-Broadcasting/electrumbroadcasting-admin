@@ -1,5 +1,4 @@
-import { AdminShell } from "@/components/admin/AdminShell";
-import { getAdminContext } from "@/lib/admin/context";
+import { AdminShellTitle } from "@/components/admin/AdminShellTitle";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function ModerationItemDetailPage({
@@ -7,7 +6,6 @@ export default async function ModerationItemDetailPage({
 }: {
   params: { id: string };
 }) {
-  const { email, role } = await getAdminContext();
   const supabase = await createSupabaseServerClient();
 
   const { data: item, error } = await supabase
@@ -28,14 +26,14 @@ export default async function ModerationItemDetailPage({
 
   if (error || !item) {
     return (
-      <AdminShell email={email} role={role} title="Moderation Item Not Found">
+      <><AdminShellTitle title="Moderation Item Not Found" />
         <p className="text-slate-500 text-sm">This moderation item does not exist.</p>
-      </AdminShell>
+      </>
     );
   }
 
   return (
-    <AdminShell email={email} role={role} title="Moderation Review">
+    <><AdminShellTitle title="Moderation Review" />
       <h2 className="text-xl font-semibold text-ink mb-6">Moderation Review</h2>
 
       {/* Metadata */}
@@ -85,7 +83,7 @@ export default async function ModerationItemDetailPage({
           />
         </div>
       </div>
-    </AdminShell>
+    </>
   );
 }
 

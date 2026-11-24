@@ -1,5 +1,4 @@
-import { AdminShell } from "@/components/admin/AdminShell";
-import { getAdminContext } from "@/lib/admin/context";
+import { AdminShellTitle } from "@/components/admin/AdminShellTitle";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function SafetyReportDetailPage({
@@ -7,7 +6,6 @@ export default async function SafetyReportDetailPage({
 }: {
   params: { id: string };
 }) {
-  const { email, role } = await getAdminContext();
   const supabase = await createSupabaseServerClient();
 
   // Unified moderation query: load the flag event + reporter + target + city
@@ -32,9 +30,9 @@ export default async function SafetyReportDetailPage({
 
   if (error || !report) {
     return (
-      <AdminShell email={email} role={role} title="Report Not Found">
+      <><AdminShellTitle title="Report Not Found" />
         <p className="text-slate-500 text-sm">This safety report does not exist.</p>
-      </AdminShell>
+      </>
     );
   }
 
@@ -44,7 +42,7 @@ export default async function SafetyReportDetailPage({
   const description = report.metadata?.legacy_description ?? report.reason;
 
   return (
-    <AdminShell email={email} role={role} title="Safety Report">
+    <><AdminShellTitle title="Safety Report" />
       <h2 className="text-xl font-semibold text-ink mb-6">Safety Report</h2>
 
       {/* Report Metadata */}
@@ -104,7 +102,7 @@ export default async function SafetyReportDetailPage({
           />
         </div>
       </div>
-    </AdminShell>
+    </>
   );
 }
 

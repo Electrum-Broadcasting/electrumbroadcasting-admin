@@ -195,7 +195,7 @@ export default function CreateMomentPage({ params }: CreateMomentPageProps) {
       {mutation.error && <p role="alert">{mutation.error}</p>}
       {validationError && <p role="alert">{validationError}</p>}
       {relationshipMessage && <p role="status">{relationshipMessage}</p>}
-      <p>Moments are created pending and unpublished.</p>
+      <p className="civic-create-intro">Moments are created pending and unpublished.</p>
       {mutation.createdId && <p>Metadata was saved. Only relationships will be retried.</p>}
 
       {/* Basics */}
@@ -253,13 +253,15 @@ export default function CreateMomentPage({ params }: CreateMomentPageProps) {
         onChange={setSelectedRelationships}
       /></fieldset>
 
-      <button
-        onClick={handleSave}
-        disabled={mutation.busy || mutation.unconfirmed}
-        className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
-      >
-        {mutation.busy ? "Saving…" : mutation.createdId ? "Retry Relationships" : "Create Moment"}
-      </button>
+      <div className="civic-action-bar">
+        <button
+          onClick={handleSave}
+          disabled={mutation.busy || mutation.unconfirmed}
+          className="civic-action-primary"
+        >
+          {mutation.busy ? "Saving…" : mutation.createdId ? "Retry Relationships" : "Create Moment"}
+        </button>
+      </div>
     </div>
   );
 }

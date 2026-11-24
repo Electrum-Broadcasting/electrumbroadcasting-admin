@@ -396,6 +396,88 @@ test("lifecycle controls expose only the actions supplied by the service", () =>
   }
 });
 
+test("workflow presentation preserves supplied values and disables actions while busy or unconfirmed", () => {
+  const Controls = load("components/admin/CivicLifecycleControls.tsx").default;
+  const calls = [];
+  const actions = {
+    status: "pending", isPublished: true,
+    canApprove: false, canHide: true, canRestore: false,
+  };
+  const render = (overrides = {}) => Controls({
+    actions, busy: false, unconfirmed: false, transition: (action) => calls.push(action), ...overrides,
+  });
+  let tree = render();
+  assert.ok(find(tree, (node) => node.type === "dd" && node.props.children === "pending"));
+  assert.ok(find(tree, (node) => node.type === "dd" && node.props.children === "Published"));
+  const hide = find(tree, (node) => node.type === "button" && node.props.children === "Hide");
+  assert.equal(hide.props.disabled, false);
+  hide.props.onClick();
+  assert.deepEqual(calls, ["hide"]);
+  for (const overrides of [{ busy: true }, { unconfirmed: true }]) {
+    tree = render(overrides);
+    assert.equal(find(tree, (node) => node.type === "button").props.disabled, true);
+  }
+  tree = render({ actions: { ...actions, status: null, isPublished: null } });
+  const values = tree.props.children[1].props.children[0].props.children.map((item) => item.props.children[1].props.children);
+  assert.deepEqual(values, ["Unavailable", "Unavailable"]);
+  tree = render({ busy: true, processing: false });
+  assert.equal(find(tree, (node) => node.props?.role === "status"), undefined);
+  tree = render({ actions: null });
+  assert.ok(find(tree, (node) => node.props?.role === "status" && node.props.children.includes("Loading")));
+  tree = render({ actions: null, error: "Failed" });
+  assert.ok(find(tree, (node) => node.props?.role === "alert" && node.props.children.includes("unavailable")));
+});
+
+test("Place workflow presentation retains confirmations, endpoints, and list navigation", async (t) => {
+  const react = fakeReact();
+  const controls = () => null;
+  const calls = [];
+  const pushes = [];
+  const prompts = [];
+  const place = { id: "place-id", name: "Place", slug: "place", status: "pending", is_published: false };
+  const actions = { status: "pending", isPublished: false, canEdit: true, canApprove: true, canHide: false, canRestore: false };
+  const originalFetch = global.fetch;
+  const originalConfirm = global.confirm;
+  t.after(() => { global.fetch = originalFetch; global.confirm = originalConfirm; });
+  global.fetch = async (url, init) => {
+    calls.push({ url, init });
+    return { ok: true, json: async () => ({ actions }) };
+  };
+  let confirmed = false;
+  global.confirm = (prompt) => { prompts.push(prompt); return confirmed; };
+  const page = load("app/[citySlug]/places/[placeSlug]/edit/page.tsx", {
+    react,
+    "next/navigation": { useRouter: () => ({ push: (url) => pushes.push(url) }) },
+    "@/lib/supabase/client": { createBrowserClient: () => fakeReadClient(place) },
+    "@/components/admin/CivicLifecycleControls": { __esModule: true, default: controls },
+  }).default;
+  const render = () => { react.begin(); return page({ params: { citySlug: "seattle", placeSlug: "place" } }); };
+  render();
+  await new Promise((resolve) => setImmediate(resolve));
+  const tree = render();
+  const panel = find(tree, (node) => node.type === controls);
+  assert.deepEqual(panel.props.actions, actions);
+  await panel.props.transition("approve");
+  assert.equal(calls.length, 1);
+  confirmed = true;
+  for (const [operation, prompt] of [
+    ["approve", "Approve and publish this Place?"],
+    ["hide", "Hide this Place?"],
+    ["restore", "Restore this Place to pending and unpublished?"],
+  ]) {
+    await panel.props.transition(operation);
+    assert.equal(prompts.at(-1), prompt);
+    assert.equal(calls.at(-1).url, `/api/admin/civic-places/place-id/${operation}`);
+    assert.equal(calls.at(-1).init.method, "POST");
+    assert.equal(pushes.at(-1), "/seattle/places");
+  }
+  await find(tree, (node) => node.type === "button" && node.props.children === "Save Changes").props.onClick();
+  assert.equal(calls.at(-1).url, "/api/admin/civic-places/place-id");
+  assert.equal(calls.at(-1).init.method, "PATCH");
+  find(tree, (node) => node.type === "button" && node.props.children === "Cancel").props.onClick();
+  assert.equal(pushes.at(-1), "/seattle/places");
+});
+
 function fakeLinkClient(deleteError, insertError) {
   const calls = [];
   return {

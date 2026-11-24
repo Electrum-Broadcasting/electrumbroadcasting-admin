@@ -1,5 +1,4 @@
-import { AdminShell } from "@/components/admin/AdminShell";
-import { requirePlatformAdmin } from "@/lib/admin/guards";
+import { AdminShellTitle } from "@/components/admin/AdminShellTitle";
 import { listAdminUsersForManagement } from "@/lib/admin/user-management";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import Link from "next/link";
@@ -37,7 +36,6 @@ export default async function UsersPage({
 }: {
   searchParams: { toast?: string };
 }) {
-  const admin = await requirePlatformAdmin();
   const [users, cities] = await Promise.all([
     listAdminUsersForManagement(),
     getCities(),
@@ -56,7 +54,7 @@ export default async function UsersPage({
           : undefined
       }
     >
-      <AdminShell email={admin.email} role={admin.role} title="Users">
+      <><AdminShellTitle title="Users" />
         {searchParams.toast && (
           <ToastTrigger message={decodeURIComponent(searchParams.toast)} />
         )}
@@ -150,7 +148,7 @@ export default async function UsersPage({
             </tbody>
           </table>
         </div>
-      </AdminShell>
+      </>
     </ToastBoundary>
   );
 }

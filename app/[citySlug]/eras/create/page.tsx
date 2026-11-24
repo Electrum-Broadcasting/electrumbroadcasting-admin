@@ -53,7 +53,7 @@ export default function CreateEraPage({ params }: { params: { citySlug: string }
     <div className="p-6 space-y-6 max-w-3xl">
       <h1 className="text-3xl font-bold">Create Era</h1>
       {mutation.error && <p role="alert">{mutation.error}</p>}
-      <p>Eras are created pending and unpublished.</p>
+      <p className="civic-create-intro">Eras are created pending and unpublished.</p>
 
       <div className="space-y-8">
         <input
@@ -93,20 +93,21 @@ export default function CreateEraPage({ params }: { params: { citySlug: string }
           onChange={(e) => setDescription(e.target.value)}
         />
 
-        <button
-          onClick={handleCreate}
-          disabled={mutation.busy || mutation.unconfirmed || !cityId}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-        >
-          Create Era
-        </button>
-
-        <button
-  onClick={() => router.push(`/${citySlug}/eras`)}
-  className="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400"
->
-  Cancel
-</button>
+        <div className="civic-action-bar">
+          <button
+            onClick={handleCreate}
+            disabled={mutation.busy || mutation.unconfirmed || !cityId}
+            className="civic-action-primary"
+          >
+            Create Era
+          </button>
+          <button
+            onClick={() => router.push(`/${citySlug}/eras`)}
+            className="civic-action-navigation"
+          >
+            Cancel
+          </button>
+        </div>
 
       </div>
     </div>

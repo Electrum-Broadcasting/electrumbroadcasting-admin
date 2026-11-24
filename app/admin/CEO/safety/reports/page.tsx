@@ -1,9 +1,7 @@
-import { AdminShell } from "@/components/admin/AdminShell";
-import { getAdminContext } from "@/lib/admin/context";
+import { AdminShellTitle } from "@/components/admin/AdminShellTitle";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function SafetyReportsListPage() {
-  const { email, role } = await getAdminContext();
   const supabase = await createSupabaseServerClient();
 
   // Unified moderation query: user flags + legacy metadata
@@ -25,7 +23,7 @@ export default async function SafetyReportsListPage() {
     .order("created_at", { ascending: false });
 
   return (
-    <AdminShell email={email} role={role} title="Safety Reports">
+    <><AdminShellTitle title="Safety Reports" />
       <h2 className="text-xl font-semibold text-ink mb-6">Safety Reports</h2>
 
       <div className="rounded-lg border border-slate-200 overflow-hidden">
@@ -89,6 +87,6 @@ export default async function SafetyReportsListPage() {
           </tbody>
         </table>
       </div>
-    </AdminShell>
+    </>
   );
 }

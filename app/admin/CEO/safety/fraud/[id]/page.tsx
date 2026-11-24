@@ -1,5 +1,4 @@
-import { AdminShell } from "@/components/admin/AdminShell";
-import { getAdminContext } from "@/lib/admin/context";
+import { AdminShellTitle } from "@/components/admin/AdminShellTitle";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type FraudSignal = {
@@ -26,7 +25,6 @@ export default async function FraudSignalDetailPage({
 }: {
   params: { id: string };
 }) {
-  const { email, role } = await getAdminContext();
   const supabase = await createSupabaseServerClient();
 
   const { data: signal, error } = await supabase
@@ -54,14 +52,14 @@ export default async function FraudSignalDetailPage({
 
   if (error || !signal) {
     return (
-      <AdminShell email={email} role={role} title="Fraud Signal Not Found">
+      <><AdminShellTitle title="Fraud Signal Not Found" />
         <p className="text-slate-500 text-sm">This fraud signal does not exist.</p>
-      </AdminShell>
+      </>
     );
   }
 
   return (
-    <AdminShell email={email} role={role} title="Fraud Signal">
+    <><AdminShellTitle title="Fraud Signal" />
       <h2 className="text-xl font-semibold text-ink mb-6">Fraud Signal</h2>
 
       <div className="rounded-lg border border-slate-200 p-6 mb-10 bg-white">
@@ -99,7 +97,7 @@ export default async function FraudSignalDetailPage({
           />
         </div>
       </div>
-    </AdminShell>
+    </>
   );
 }
 

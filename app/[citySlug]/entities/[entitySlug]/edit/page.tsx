@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@/lib/supabase/client";
 
 import RelationshipSelector from "@/components/relationships/RelationshipSelector";
+import CivicLifecycleControls from "@/components/admin/CivicLifecycleControls";
 import { entityRequest, EntityRequestError, readEntityActions, readEntityMutation, saveEntityRelationships, type EntityActions, type EntityRelationship } from "@/lib/entities/entityClient";
 
 import EntityThumbnailUpload from "@/components/entities/EntityThumbnailUpload";
@@ -237,10 +238,10 @@ export default function EditEntityPage({
   return (
     <div className="p-6 space-y-6 max-w-3xl">
       <h1 className="text-3xl font-bold">Edit Entity</h1>
-      {entityId && <a className="text-blue-600 underline" href={`/${citySlug}/panoramas/entity/${entityId}`}>Manage panoramas</a>}
+      {entityId && <a className="civic-action-utility" href={`/${citySlug}/panoramas/entity/${entityId}`}>Manage panoramas</a>}
       {error && <p role="alert">{error}</p>}
-      {actions && <p>Status: {actions.status} · Published: {actions.isPublished ? "Yes" : "No"}</p>}
       <p>Metadata and relationships are saved separately.</p>
+      <CivicLifecycleControls actions={actions} busy={busy} unconfirmed={unconfirmed} transition={handleLifecycle} error={error} />
 
       <div className="space-y-8">
 
@@ -342,30 +343,28 @@ export default function EditEntityPage({
           onChange={setSelectedRelationships}
         />}
 
-        {actions?.canEdit && <button
-          onClick={handleSave}
-          disabled={busy || unconfirmed}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-        >
-          Save Metadata
-        </button>}
-        {actions?.canEdit && relationshipsLoaded && <button
-          onClick={handleRelationships}
-          disabled={busy || unconfirmed}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-        >
-          Save Relationships
-        </button>}
-        {actions?.canApprove && <button disabled={busy || unconfirmed} onClick={() => handleLifecycle("approve")}>Approve</button>}
-        {actions?.canHide && <button disabled={busy || unconfirmed} onClick={() => handleLifecycle("hide")}>Hide</button>}
-        {actions?.canRestore && <button disabled={busy || unconfirmed} onClick={() => handleLifecycle("restore")}>Restore to Pending</button>}
-
-        <button
-          onClick={() => router.push(`/${citySlug}/entities/${slug}`)}
-          className="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400"
-        >
-          Cancel
-        </button>
+        <div className="civic-action-bar">
+          {actions?.canEdit && <button
+            onClick={handleSave}
+            disabled={busy || unconfirmed}
+            className="civic-action-primary"
+          >
+            Save Metadata
+          </button>}
+          {actions?.canEdit && relationshipsLoaded && <button
+            onClick={handleRelationships}
+            disabled={busy || unconfirmed}
+            className="civic-action-secondary"
+          >
+            Save Relationships
+          </button>}
+          <button
+            onClick={() => router.push(`/${citySlug}/entities/${slug}`)}
+            className="civic-action-navigation"
+          >
+            Cancel
+          </button>
+        </div>
       </div>
     </div>
   );

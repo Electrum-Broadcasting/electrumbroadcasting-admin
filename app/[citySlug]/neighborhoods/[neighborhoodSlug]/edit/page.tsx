@@ -39,7 +39,7 @@ export default function EditNeighborhoodPage({ params }: EditNeighborhoodPagePro
   return (
     <div className="p-6 space-y-6 max-w-3xl">
       <h1 className="text-3xl font-bold">Edit Neighborhood</h1>
-      <a className="text-blue-600 underline" href={`/${citySlug}/panoramas/neighborhood/${neighborhood.id}`}>Manage panoramas</a>
+      <a className="civic-action-utility" href={`/${citySlug}/panoramas/neighborhood/${neighborhood.id}`}>Manage panoramas</a>
       {mutation.error && <p role="alert">{mutation.error}</p>}
       <CivicLifecycleControls {...mutation} />
 
@@ -65,20 +65,21 @@ export default function EditNeighborhoodPage({ params }: EditNeighborhoodPagePro
           onChange={(e) => setDescription(e.target.value)}
         />
 
-        {mutation.actions?.canEdit && <button
-          onClick={handleSave}
-          disabled={mutation.busy || mutation.unconfirmed}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-        >
-          Save Metadata
-        </button>}
-
-        <button
-          onClick={() => router.push(`/${citySlug}/neighborhoods`)}
-          className="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400"
-        >
-          Cancel
-        </button>
+        <div className="civic-action-bar">
+          {mutation.actions?.canEdit && <button
+            onClick={handleSave}
+            disabled={mutation.busy || mutation.unconfirmed}
+            className="civic-action-primary"
+          >
+            Save Metadata
+          </button>}
+          <button
+            onClick={() => router.push(`/${citySlug}/neighborhoods`)}
+            className="civic-action-navigation"
+          >
+            Cancel
+          </button>
+        </div>
       </div>
     </div>
   );

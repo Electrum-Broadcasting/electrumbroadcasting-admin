@@ -76,6 +76,7 @@ export default function CreatePlacePage({ params }: { params: { citySlug: string
   return (
     <div className="p-6 space-y-6 max-w-3xl">
       <h1 className="text-3xl font-bold">Create Place</h1>
+      <p className="civic-create-intro">Places are created pending and unpublished.</p>
 
       <div className="space-y-4">
         <input
@@ -147,19 +148,17 @@ export default function CreatePlacePage({ params }: { params: { citySlug: string
           ))}
         </select>
 
-        <button
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-          onClick={save}
-        >
-          Save Place
-        </button>
-
-        <button
-          onClick={() => router.push(`/${citySlug}/places`)}
-          className="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400"
-        >
-          Cancel
-        </button>
+        <div className="civic-action-bar">
+          <button className="civic-action-primary" onClick={save}>
+            Save Place
+          </button>
+          <button
+            onClick={() => router.push(`/${citySlug}/places`)}
+            className="civic-action-navigation"
+          >
+            Cancel
+          </button>
+        </div>
       </div>
     </div>
   );

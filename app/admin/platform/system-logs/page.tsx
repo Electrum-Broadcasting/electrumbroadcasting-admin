@@ -1,16 +1,9 @@
-import { redirect } from "next/navigation";
-import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminShellTitle } from "@/components/admin/AdminShellTitle";
 import { SystemLogsClient } from "./SystemLogsClient";
-import { getAdminContext } from "@/lib/admin/context";
 
 export default async function SystemLogsPage() {
-  const admin = await getAdminContext();
-  if (admin.role !== "CEO" && admin.role !== "PLATFORM_ADMIN") {
-    redirect("/admin");
-  }
-
   return (
-    <AdminShell email={admin.email} role={admin.role} title="System Logs">
+    <><AdminShellTitle title="System Logs" />
       <div className="space-y-5">
         <div>
           <h2 className="text-xl font-semibold tracking-tight">System Logs</h2>
@@ -20,6 +13,6 @@ export default async function SystemLogsPage() {
         </div>
         <SystemLogsClient />
       </div>
-    </AdminShell>
+    </>
   );
 }

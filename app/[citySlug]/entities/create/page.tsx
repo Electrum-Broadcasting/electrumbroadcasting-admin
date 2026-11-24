@@ -133,6 +133,7 @@ export default function CreateEntityPage({ params }: { params: { citySlug: strin
   return (
     <div className="p-6 space-y-6 max-w-3xl">
       <h1 className="text-3xl font-bold">Create Entity</h1>
+      <p className="civic-create-intro">Entities are created pending and unpublished.</p>
 
       <div className="space-y-8">
 
@@ -223,7 +224,6 @@ export default function CreateEntityPage({ params }: { params: { citySlug: strin
         />
         </fieldset>
 
-        <p>Entities are created pending and unpublished.</p>
         {createdId && <p>Entity metadata has been saved. Only relationships will be retried.</p>}
 
         {/* Relationships */}
@@ -239,21 +239,22 @@ export default function CreateEntityPage({ params }: { params: { citySlug: strin
           onChange={setSelectedRelationships}
         />
 
-        <button
-          onClick={handleCreate}
-          disabled={saving || unconfirmed || !cityId}
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-        >
-          {saving ? "Saving…" : createdId ? "Retry Relationships" : "Create Entity"}
-        </button>
+        <div className="civic-action-bar">
+          <button
+            onClick={handleCreate}
+            disabled={saving || unconfirmed || !cityId}
+            className="civic-action-primary"
+          >
+            {saving ? "Saving…" : createdId ? "Retry Relationships" : "Create Entity"}
+          </button>
+          <button
+            onClick={() => router.push(`/${citySlug}/entities`)}
+            className="civic-action-navigation"
+          >
+            Cancel
+          </button>
+        </div>
         {saveError && <p role="alert">{saveError}</p>}
-
-                <button
-          onClick={() => router.push(`/${citySlug}/entities`)}
-          className="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400"
-        >
-          Cancel
-        </button>
       </div>
     </div>
   );
