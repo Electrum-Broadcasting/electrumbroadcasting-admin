@@ -52,7 +52,7 @@ export default async function AdminDashboardPage() {
       <section>
         <h3 className="text-xl font-semibold text-ink">Quick Links</h3>
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-          {Object.values(adminTables).map((table) => (
+          {Object.values(adminTables).filter((table) => table.key !== "admin_users").map((table) => (
             <Link
               key={table.key}
               href={table.route}

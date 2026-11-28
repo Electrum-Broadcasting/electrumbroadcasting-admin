@@ -24,65 +24,57 @@ const ceoLinks = [
 ];
 
 const cityAdminLinks = (cityId: string) => [
-  { href: `/admin/city/${cityId}`, label: "Dashboard" },
-  { href: `/admin/city/${cityId}/stories`, label: "Stories" },
-  { href: `/admin/city/${cityId}/contributors`, label: "Contributors" },
-  { href: `/admin/city/${cityId}/media`, label: "Media Library" },
-  { href: `/admin/city/${cityId}/theme`, label: "City Theme" },
-  { href: `/admin/city/${cityId}/safety`, label: "Safety" },
+  { href: `/admin/city/${cityId}/pages`, label: "Pages" },
   { href: "/admin/ingestion", label: "Ingestion" }
 ];
 
-const editorLinks = [
-  { href: "/admin/editor", label: "Dashboard" },
-  { href: "/admin/editor/review", label: "Review Queue" },
-  { href: "/admin/editor/assignments", label: "My Assignments" }
-];
-
 const platformAdminLinks = [
-  { href: "/admin", label: "Dashboard" },
-  { href: "/admin/reset-password", label: "Reset Password" },
+  { href: "/admin/dashboard", label: "Dashboard" },
   { href: "/admin/ingestion", label: "Ingestion" },
-  ...Object.values(adminTables).map((table) => ({
+  ...Object.values(adminTables).filter((table) => table.key !== "admin_users").map((table) => ({
     href: table.route,
     label: table.label
   }))
 ];
 
-function getLinks(role: AdminRole, cityId?: string) {
+function getLinks(role: AdminRole, pathname: string, cityId?: string) {
   switch (role) {
     case "CEO":
       return ceoLinks;
 
     case "CITY_ADMIN":
-      return cityId ? cityAdminLinks(cityId) : [{ href: "/admin/ingestion", label: "Ingestion" }];
+      return cityId && (pathname === `/admin/city/${cityId}/pages` || pathname.startsWith(`/admin/city/${cityId}/pages/`))
+        ? cityAdminLinks(cityId)
+        : [{ href: "/admin/ingestion", label: "Ingestion" }];
 
     case "EDITOR":
-      return editorLinks;
+      return [];
 
     case "PLATFORM_ADMIN":
       return platformAdminLinks;
 
     default:
-      return [{ href: "/admin", label: "Dashboard" }];
+      return [];
   }
 }
 
 export function AdminNav({ role, cityId }: AdminNavProps) {
   const pathname = usePathname();
-  const links = getLinks(role, cityId);
+  const links = getLinks(role, pathname, cityId);
+  const activeHref = links
+    .filter((link) => pathname === link.href || pathname.startsWith(`${link.href}/`))
+    .sort((first, second) => second.href.length - first.href.length)[0]?.href;
 
   return (
-    <nav className="flex gap-1 overflow-x-auto lg:flex-col">
+    <nav aria-label="Admin navigation" className="flex gap-1 overflow-x-auto lg:flex-col">
       {links.map((link) => {
-        const active =
-          pathname === link.href ||
-          pathname.startsWith(`${link.href}/`);
+        const active = link.href === activeHref;
 
         return (
           <Link
             key={link.href}
             href={link.href}
+            aria-current={active ? "page" : undefined}
             className={`block shrink-0 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
               active
                 ? "bg-primary text-primary-foreground"
