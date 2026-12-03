@@ -15,6 +15,44 @@ mod.paths = Module._nodeModulePaths(path.dirname(filename));
 mod._compile(compiled, filename);
 const { entityRequest, readEntityMutation, readEntityActions, saveEntityRelationships } = mod.exports;
 
+function loadProtectionModule(file, mocks = {}) {
+  const filePath = path.resolve(__dirname, "..", file);
+  const loaded = new Module(filePath, module);
+  loaded.filename = filePath;
+  loaded.paths = Module._nodeModulePaths(path.dirname(filePath));
+  const original = loaded.require.bind(loaded);
+  loaded.require = (id) => Object.hasOwn(mocks, id) ? mocks[id] : original(id);
+  loaded._compile(ts.transpileModule(fs.readFileSync(filePath, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText, filePath);
+  return loaded.exports;
+}
+const protectionState = loadProtectionModule("lib/protection/state.ts");
+const { createProtectionCoordinator } = loadProtectionModule("lib/protection/coordinator.ts", { "@/lib/protection/state": protectionState });
+const eventAdapter = loadProtectionModule("lib/protection/eventsAdapter.ts");
+const entityAdapter = loadProtectionModule("lib/protection/entitiesAdapter.ts", { "@/lib/protection/eventsAdapter": eventAdapter });
+function protectionMocks() {
+  const coordinator = createProtectionCoordinator();
+  const adapter = new entityAdapter.EntitiesProtectionAdapter(coordinator, "entities:test");
+  adapter.activate();
+  return {
+    coordinator, adapter,
+    mocks: {
+      "@/lib/protection/entitiesAdapter": entityAdapter,
+      "@/components/admin/protection/EntitiesProtection": {
+        EntitiesProtectionBoundary: function Boundary() {},
+        useEntityNavigation: () => () => true,
+        useEntityProtection: () => ({
+          adapter, initialize: (domain, value) => adapter.initialize(domain, value),
+          uploadObserver: () => ({ start: () => true, confirm() {}, unknown() {} }),
+          ready: true, saving: coordinator.getSnapshot().hasSaving,
+          unconfirmed: coordinator.getSnapshot().hasUnconfirmed, abandoned: false,
+        }),
+      },
+    },
+  };
+}
+
 test("mutation confirmation requires both an Entity ID and audit ID", () => {
   assert.deepEqual(readEntityMutation({ result: { entityId: "entity", auditId: "audit" } }),
     { entityId: "entity", auditId: "audit" });
@@ -89,20 +127,29 @@ test("relationship replacement uses the created Entity ID and surfaces both writ
   assert.equal(retry.calls.length, 3);
 });
 
-test("create form retries relationships without creating a second Entity", async () => {
+test("create form blocks uncertain relationship retries without creating a second Entity", async () => {
   const states = [];
+  const effects = [];
   let cursor = 0;
-  let effectStarted = false;
   const react = {
     useState(initial) {
       const index = cursor++;
       if (!(index in states)) states[index] = typeof initial === "function" ? initial() : initial;
       return [states[index], (value) => { states[index] = value; }];
     },
-    useEffect(effect) {
-      if (!effectStarted) { effectStarted = true; effect(); }
+    useRef(initial) {
+      const index = cursor++;
+      if (!(index in states)) states[index] = { current: initial };
+      return states[index];
+    },
+    useEffect(effect, dependencies) {
+      const index = cursor++;
+      if (!effects[index] || dependencies.some((value, i) => value !== effects[index][i])) {
+        effects[index] = dependencies; effect();
+      }
     },
   };
+  const protection = protectionMocks();
   const selector = () => null;
   const pushes = [];
   const requests = [];
@@ -118,6 +165,7 @@ test("create form retries relationships without creating a second Entity", async
     },
   };
   const mocks = {
+    ...protection.mocks,
     react,
     "next/navigation": { useRouter: () => ({ push: (url) => pushes.push(url) }) },
     "@/lib/supabase/client": { createBrowserClient: () => client },
@@ -148,7 +196,8 @@ test("create form retries relationships without creating a second Entity", async
   }).outputText, pageFile);
   function render() {
     cursor = 0;
-    return pageModule.exports.default({ params: { citySlug: "seattle" } });
+    const form = pageModule.exports.default({ params: { citySlug: "seattle" } }).props.children;
+    return form.type(form.props);
   }
   function find(node, predicate) {
     if (!node || typeof node !== "object") return undefined;
@@ -181,22 +230,35 @@ test("create form retries relationships without creating a second Entity", async
   for (const key of ["slug", "city_id", "status", "is_published"]) assert.equal(key in payload, false);
   await find(tree, (node) => node.type === "button" && node.props.children === "Retry Relationships").props.onClick();
   assert.equal(requests.length, 1);
-  assert.deepEqual(relationshipCalls.map((call) => call.id), ["entity-id", "entity-id"]);
-  assert.deepEqual(pushes, ["/seattle/entities"]);
+  assert.deepEqual(relationshipCalls.map((call) => call.id), ["entity-id"]);
+  assert.deepEqual(pushes, []);
+  assert.equal(protection.coordinator.getSnapshot().isPartiallySaved, true);
+  assert.equal(protection.coordinator.getSnapshot().hasUnconfirmed, true);
 });
 
 test("edit form separates metadata PATCH from state-gated lifecycle actions", async (t) => {
   const states = [];
+  const effects = [];
   let cursor = 0;
-  let effectStarted = false;
   const react = {
     useState(initial) {
       const index = cursor++;
       if (!(index in states)) states[index] = typeof initial === "function" ? initial() : initial;
       return [states[index], (value) => { states[index] = value; }];
     },
-    useEffect(effect) { if (!effectStarted) { effectStarted = true; effect(); } },
+    useRef(initial) {
+      const index = cursor++;
+      if (!(index in states)) states[index] = { current: initial };
+      return states[index];
+    },
+    useEffect(effect, dependencies) {
+      const index = cursor++;
+      if (!effects[index] || dependencies.some((value, i) => value !== effects[index][i])) {
+        effects[index] = dependencies; effect();
+      }
+    },
   };
+  const protection = protectionMocks();
   const entity = { id: "entity-id", name: "Test", slug: "test", entity_type: "person" };
   const client = {
     from(table) {
@@ -215,6 +277,7 @@ test("edit form separates metadata PATCH from state-gated lifecycle actions", as
   const selector = () => null;
   const lifecycleControls = () => null;
   const mocks = {
+    ...protection.mocks,
     react,
     "next/navigation": { useRouter: () => ({ push: (url) => pushes.push(url) }) },
     "@/lib/supabase/client": { createBrowserClient: () => client },
@@ -247,7 +310,8 @@ test("edit form separates metadata PATCH from state-gated lifecycle actions", as
   }).outputText, pageFile);
   function render() {
     cursor = 0;
-    return pageModule.exports.default({ params: { citySlug: "seattle", entitySlug: "test" } });
+    const form = pageModule.exports.default({ params: { citySlug: "seattle", entitySlug: "test" } }).props.children;
+    return form.type(form.props);
   }
   function find(node, predicate) {
     if (!node || typeof node !== "object") return undefined;

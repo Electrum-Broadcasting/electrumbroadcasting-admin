@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createBrowserClient } from "@/lib/supabase/client";
 
 import RelationshipSelector from "@/components/relationships/RelationshipSelector";
@@ -12,10 +12,23 @@ import EntityThumbnailUpload from "@/components/entities/EntityThumbnailUpload";
 import EntityHeroImageUpload from "@/components/entities/EntityHeroImageUpload";
 import EntityHero360Upload from "@/components/entities/EntityHero360Upload";
 import EntityMediaUpload from "@/components/entities/EntityMediaUpload";
+import { EntitiesProtectionBoundary, useEntityNavigation, useEntityProtection } from "@/components/admin/protection/EntitiesProtection";
+import { entityMetadataKey, entitySubmittedMetadataKey, entityMediaKey, entityRelationshipsKey, type EntityMetadataDraft, type EntityMediaDraft } from "@/lib/protection/entitiesAdapter";
 
 export default function CreateEntityPage({ params }: { params: { citySlug: string } }) {
+  return <EntitiesProtectionBoundary><CreateEntityForm params={params} /></EntitiesProtectionBoundary>;
+}
+
+function CreateEntityForm({ params }: { params: { citySlug: string } }) {
   const { citySlug } = params;
   const router = useRouter();
+  const protection = useEntityProtection(`entities:${citySlug}:create`);
+  const { adapter, initialize } = protection;
+  const navigate = useEntityNavigation();
+  const inFlight = useRef(false);
+  const metadataDraft = useRef<EntityMetadataDraft>({ name: "", slug: "", entityType: "", roles: "", summary: "", description: "",
+    birthYear: null, deathYear: null, year: null, birthBadInput: false, deathBadInput: false, yearRaw: null, tags: "", eraId: "" });
+  const mediaDraft = useRef<EntityMediaDraft>({ thumbnailUrl: "", heroImageUrl: "", hero360Url: "", mediaUrls: [] });
 
   const [supabase] = useState(createBrowserClient);
 
@@ -57,6 +70,21 @@ export default function CreateEntityPage({ params }: { params: { citySlug: strin
   const [selectedRelationships, setSelectedRelationships] = useState<EntityRelationship[]>([]);
 
   useEffect(() => {
+    initialize("metadata", entityMetadataKey(metadataDraft.current));
+    initialize("media", entityMediaKey(mediaDraft.current));
+    initialize("relationships", entityRelationshipsKey([]));
+  }, [initialize]);
+
+  function updateMetadata(patch: Partial<EntityMetadataDraft>) {
+    metadataDraft.current = { ...metadataDraft.current, ...patch };
+    adapter.update("metadata", entityMetadataKey(metadataDraft.current));
+  }
+  function updateMedia(patch: Partial<EntityMediaDraft>) {
+    mediaDraft.current = { ...mediaDraft.current, ...patch };
+    adapter.update("media", entityMediaKey(mediaDraft.current));
+  }
+
+  useEffect(() => {
     async function load() {
       const { data: city } = await supabase
         .from("cities")
@@ -90,12 +118,18 @@ export default function CreateEntityPage({ params }: { params: { citySlug: strin
   }, [citySlug, supabase]);
 
   async function handleCreate() {
-    if (!cityId || saving || unconfirmed) return;
+    if (!cityId || saving || unconfirmed || inFlight.current || !protection.ready || !adapter.canStart()) return;
+    const metadata = entitySubmittedMetadataKey(metadataDraft.current);
+    const media = entityMediaKey(mediaDraft.current);
+    const relationships = entityRelationshipsKey(selectedRelationships);
+    inFlight.current = true;
     setSaving(true);
     setSaveError(null);
     let id = createdId;
     try {
       if (!id) {
+        adapter.begin("metadata");
+        adapter.begin("media");
         const body = await entityRequest("/api/admin/civic-entities", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -109,22 +143,35 @@ export default function CreateEntityPage({ params }: { params: { citySlug: strin
         });
         id = readEntityMutation(body).entityId;
         setCreatedId(id);
+        adapter.confirmDraft("metadata", metadata);
+        adapter.confirmDraft("media", media);
       }
       if (createdId || selectedRelationships.length) {
-        await saveEntityRelationships(supabase, id, selectedRelationships);
+        adapter.begin("relationships");
+        try {
+          await saveEntityRelationships(supabase, id, selectedRelationships);
+          adapter.confirmDraft("relationships", relationships);
+        } catch (error) {
+          adapter.fail("relationships", true);
+          throw error;
+        }
       }
-      router.push(`/${citySlug}/entities`);
+      if (navigate("save-redirect")) router.push(`/${citySlug}/entities`);
+      return;
     } catch (error) {
       console.error("Entity creation or relationship save failed:", error);
       if (id) {
-        setSaveError(`Entity created (ID: ${id}), but relationships could not be saved. Retry relationships or return to the Entity list.`);
+        setSaveError(`Entity created (ID: ${id}), but relationship replacement is unconfirmed. Verify the record before retrying.`);
       } else {
         const uncertain = error instanceof EntityRequestError ? error.unconfirmed : true;
+        adapter.fail("metadata", uncertain);
+        adapter.fail("media", uncertain);
         setUnconfirmed(uncertain);
         setSaveError(error instanceof Error ? error.message : "Entity creation outcome is unconfirmed. Verify before retrying.");
       }
     } finally {
       setSaving(false);
+      if (!id) inFlight.current = false;
     }
   }
 
@@ -137,16 +184,16 @@ export default function CreateEntityPage({ params }: { params: { citySlug: strin
 
       <div className="space-y-8">
 
-        <fieldset disabled={!!createdId || saving || unconfirmed} className="space-y-8">
+        <fieldset disabled={!!createdId || saving || unconfirmed || !protection.ready || protection.saving || protection.unconfirmed || protection.abandoned} className="space-y-8">
         {/* Basics */}
         <label className="block text-sm font-medium">Name</label>
-        <input className="border p-2 w-full" value={name} onChange={(e) => setName(e.target.value)} />
+        <input className="border p-2 w-full" value={name} onChange={(e) => { updateMetadata({ name: e.target.value }); setName(e.target.value); }} />
 
         <label className="block text-sm font-medium">Slug</label>
-        <input className="border p-2 w-full" value={slug} onChange={(e) => setSlug(e.target.value)} />
+        <input className="border p-2 w-full" value={slug} onChange={(e) => { updateMetadata({ slug: e.target.value }); setSlug(e.target.value); }} />
 
         <label className="block text-sm font-medium">Entity Type</label>
-        <select className="border p-2 w-full" value={entityType} onChange={(e) => setEntityType(e.target.value)}>
+        <select className="border p-2 w-full" value={entityType} onChange={(e) => { updateMetadata({ entityType: e.target.value }); setEntityType(e.target.value); }}>
           <option value="">Select Entity Type</option>
           <option value="person">Person</option>
           <option value="organization">Organization</option>
@@ -158,36 +205,36 @@ export default function CreateEntityPage({ params }: { params: { citySlug: strin
         </select>
 
         <label className="block text-sm font-medium">Roles</label>
-        <input className="border p-2 w-full" value={roles} onChange={(e) => setRoles(e.target.value)} />
+        <input className="border p-2 w-full" value={roles} onChange={(e) => { updateMetadata({ roles: e.target.value }); setRoles(e.target.value); }} />
 
         <label className="block text-sm font-medium">Summary</label>
-        <textarea className="border p-2 w-full" value={summary} onChange={(e) => setSummary(e.target.value)} />
+        <textarea className="border p-2 w-full" value={summary} onChange={(e) => { updateMetadata({ summary: e.target.value }); setSummary(e.target.value); }} />
 
         <label className="block text-sm font-medium">Description</label>
-        <textarea className="border p-2 w-full" value={description} onChange={(e) => setDescription(e.target.value)} />
+        <textarea className="border p-2 w-full" value={description} onChange={(e) => { updateMetadata({ description: e.target.value }); setDescription(e.target.value); }} />
 
         {/* Birth/Death */}
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium">Birth Year</label>
-            <input type="number" className="border p-2 w-full" value={birthYear ?? ""} onChange={(e) => setBirthYear(e.target.value === "" ? null : Number(e.target.value))} />
+            <input type="number" className="border p-2 w-full" value={birthYear ?? ""} onChange={(e) => { const value = e.target.value === "" ? null : Number(e.target.value); updateMetadata({ birthYear: value, birthBadInput: e.target.validity.badInput }); setBirthYear(value); }} />
           </div>
 
           <div>
             <label className="block text-sm font-medium">Death Year</label>
-            <input type="number" className="border p-2 w-full" value={deathYear ?? ""} onChange={(e) => setDeathYear(e.target.value === "" ? null : Number(e.target.value))} />
+            <input type="number" className="border p-2 w-full" value={deathYear ?? ""} onChange={(e) => { const value = e.target.value === "" ? null : Number(e.target.value); updateMetadata({ deathYear: value, deathBadInput: e.target.validity.badInput }); setDeathYear(value); }} />
           </div>
         </div>
 
         {/* Metadata */}
         <label className="block text-sm font-medium">Year (Timeline)</label>
-        <input type="number" className="border p-2 w-full" value={year ?? ""} onChange={(e) => setYear(e.target.value === "" ? null : Number(e.target.value))} />
+        <input type="number" className="border p-2 w-full" value={year ?? ""} onChange={(e) => { const value = e.target.value === "" ? null : Number(e.target.value); updateMetadata({ year: value, yearRaw: e.target.validity.badInput ? "invalid" : null }); setYear(value); }} />
 
         <label className="block text-sm font-medium">Tags (comma separated)</label>
-        <input className="border p-2 w-full" value={tags} onChange={(e) => setTags(e.target.value)} />
+        <input className="border p-2 w-full" value={tags} onChange={(e) => { updateMetadata({ tags: e.target.value }); setTags(e.target.value); }} />
 
         <label className="block text-sm font-medium">Era</label>
-        <select className="border p-2 w-full" value={eraId} onChange={(e) => setEraId(e.target.value)}>
+        <select className="border p-2 w-full" value={eraId} onChange={(e) => { updateMetadata({ eraId: e.target.value }); setEraId(e.target.value); }}>
           <option value="">Select Era</option>
           {eras.map((era) => (
             <option key={era.id} value={era.id}>{era.name}</option>
@@ -199,35 +246,39 @@ export default function CreateEntityPage({ params }: { params: { citySlug: strin
           slug={slug}
           citySlug={citySlug}
           thumbnailUrl={thumbnailUrl}
-          setThumbnailUrl={setThumbnailUrl}
+          setThumbnailUrl={(value) => { updateMedia({ thumbnailUrl: value }); setThumbnailUrl(value); }}
+          protection={protection.uploadObserver("thumbnail-upload")}
         />
 
         <EntityHeroImageUpload
           slug={slug}
           citySlug={citySlug}
           heroImageUrl={heroImageUrl}
-          setHeroImageUrl={setHeroImageUrl}
+          setHeroImageUrl={(value) => { updateMedia({ heroImageUrl: value }); setHeroImageUrl(value); }}
+          protection={protection.uploadObserver("hero-upload")}
         />
 
         <EntityHero360Upload
           slug={slug}
           citySlug={citySlug}
           hero360Url={hero360Url}
-          setHero360Url={setHero360Url}
+          setHero360Url={(value) => { updateMedia({ hero360Url: value }); setHero360Url(value); }}
+          protection={protection.uploadObserver("hero360-upload")}
         />
 
         <EntityMediaUpload
           slug={slug}
           citySlug={citySlug}
           mediaUrls={mediaUrls}
-          setMediaUrls={setMediaUrls}
+          setMediaUrls={(value) => { updateMedia({ mediaUrls: value }); setMediaUrls(value); }}
+          protection={protection.uploadObserver("media-upload")}
         />
         </fieldset>
 
-        {createdId && <p>Entity metadata has been saved. Only relationships will be retried.</p>}
+        {createdId && <p>Entity metadata and media references were saved. Verify any unconfirmed relationship outcome before retrying.</p>}
 
         {/* Relationships */}
-        <RelationshipSelector
+        <fieldset disabled={!protection.ready || protection.saving || protection.unconfirmed || protection.abandoned}><RelationshipSelector
           fromType="entity"
           fromId={null}
           availableTargets={[
@@ -236,25 +287,27 @@ export default function CreateEntityPage({ params }: { params: { citySlug: strin
             { type: "story", label: "Stories", items: stories },
           ]}
           initialRelationships={[]}
-          onChange={setSelectedRelationships}
-        />
+          onChange={(value) => { adapter.update("relationships", entityRelationshipsKey(value)); setSelectedRelationships(value); }}
+        /></fieldset>
 
         <div className="civic-action-bar">
           <button
             onClick={handleCreate}
-            disabled={saving || unconfirmed || !cityId}
+            disabled={saving || unconfirmed || !cityId || !protection.ready || protection.saving || protection.unconfirmed || protection.abandoned}
             className="civic-action-primary"
           >
             {saving ? "Saving…" : createdId ? "Retry Relationships" : "Create Entity"}
           </button>
           <button
-            onClick={() => router.push(`/${citySlug}/entities`)}
+            onClick={() => { if (navigate("cancel")) router.push(`/${citySlug}/entities`); }}
             className="civic-action-navigation"
           >
             Cancel
           </button>
         </div>
         {saveError && <p role="alert">{saveError}</p>}
+        {protection.unconfirmed && <p role="alert">An operation may have completed. Verify the Entity or stored media before retrying; if the Entity exists, open its edit page.</p>}
+        {protection.unconfirmedUpload && <p role="alert">Verify storage path: {protection.unconfirmedUpload}</p>}
       </div>
     </div>
   );
