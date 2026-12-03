@@ -18,7 +18,7 @@ interface AdminShellProps {
   children: React.ReactNode;
 }
 
-const ROLE_DISPLAY: Record<AdminRole, string> = {
+export const ROLE_DISPLAY: Record<AdminRole, string> = {
   CEO: "Chief Executive Officer",
   PLATFORM_ADMIN: "Platform Administrator",
   CITY_ADMIN: "City Administrator",

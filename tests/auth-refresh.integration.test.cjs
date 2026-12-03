@@ -12,7 +12,8 @@ const root = path.resolve(__dirname, "..");
 const user = { id: "11111111-1111-4111-8111-111111111111", aud: "authenticated",
   role: "authenticated", email: "synthetic@example.test" };
 const mutationError = "Cookies can only be modified in a Server Action or Route Handler";
-const routes = ["/", "/admin", "/seattle/places", "/about"];
+const routes = ["/", "/admin", "/seattle/places", "/seattle/places/create",
+  "/seattle/places/example/edit", "/seattle/places/example", "/about"];
 const expectFixed = process.env.AUTH_EXPECT_FIXED === "1";
 
 function session(access, refresh, expiresAt) {
@@ -177,6 +178,10 @@ test("isolated real Next and synthetic Supabase reproduce the authentication bas
         } else {
           assert.equal(response.status, 200, `${scenario} ${route}: ${response.status}`);
         }
+        if (route.startsWith("/seattle")) {
+          assert.ok(!calls.some((call) => call.path === "/auth/v1/user" || call.path === "/rest/v1/admin_users"),
+            `${scenario} ${route} must not resolve identity during server render`);
+        }
         if (scenario === "expired") {
           assert.ok(refreshes.length >= 1, `${scenario} ${route} should refresh`);
           if (route === "/admin") {
@@ -201,6 +206,38 @@ test("isolated real Next and synthetic Supabase reproduce the authentication bas
       }
     });
   }
+  await t.test("shell identity endpoint responses and session effects", async () => {
+    const expected = {
+      anonymous: { status: 401 }, valid: { status: 200 },
+      expired: { status: 200, refreshed: true }, invalid: { status: 401 },
+      revoked: { status: 401, cleared: true },
+    };
+    for (const [scenario, cookie] of scenarios) {
+      const response = await request("/api/admin/shell-identity", cookie);
+      const body = await response.json();
+      const want = expected[scenario];
+      const setCookie = response.headers.get("set-cookie") || "";
+      assert.equal(response.status, want.status, `${scenario}: ${JSON.stringify(body)}`);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      if (want.status === 200) {
+        assert.deepEqual(body, { email: user.email, role: "CEO" });
+      } else {
+        assert.equal(body.email, undefined);
+      }
+      if (want.refreshed) assert.match(setCookie, /sb-127-auth-token=[^;]+/);
+      else if (want.cleared) assert.match(setCookie, /sb-127-auth-token=;[^,]*max-age=0/i);
+      else assert.equal(setCookie, "");
+    }
+    mock.setAdminError(true);
+    try {
+      const response = await request("/api/admin/shell-identity",
+        session("synthetic-valid", "synthetic-refresh", now + 3600));
+      assert.equal(response.status, 403);
+    } finally {
+      mock.setAdminError(false);
+    }
+  });
+
   await t.test("invalid refresh token is rejected by the middleware", async () => {
     const cookie = session("synthetic-expired", "synthetic-invalid-refresh", now - 3600);
     const before = mock.calls.length;

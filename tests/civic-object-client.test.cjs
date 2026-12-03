@@ -445,7 +445,7 @@ test("Place workflow presentation retains confirmations, endpoints, and list nav
   };
   let confirmed = false;
   global.confirm = (prompt) => { prompts.push(prompt); return confirmed; };
-  const page = load("app/[citySlug]/places/[placeSlug]/edit/page.tsx", {
+  const page = load("app/[citySlug]/places/[placeSlug]/(shell)/edit/page.tsx", {
     react,
     "next/navigation": { useRouter: () => ({ push: (url) => pushes.push(url) }) },
     "@/lib/supabase/client": { createBrowserClient: () => fakeReadClient(place) },
