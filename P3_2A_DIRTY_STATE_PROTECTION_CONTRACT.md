@@ -10,7 +10,8 @@ implement protection, shell, workflow, Story, Theme or City Context changes.
 
 - Dirty state is any user-authored value or operation intent that is not
   confirmed persisted, including invalid local text and changes to related
-  records or media, subject to Exception 001 for native number inputs below.
+  records or media, subject to Exceptions 001 and 002 for native number and
+  date inputs below.
 - Track persistence independently for each save domain. A successful metadata
   save does not clean unsaved relationships, uploads or other fields.
 - Navigation that would discard dirty work requires an explicit Stay/Leave
@@ -70,7 +71,7 @@ from navigation, a toast alone, a local state reset or an attempted request.
   attachment removal not yet persisted.
 - Invalid or uncommitted local input, even when it cannot yet be parsed into
   the value sent to the server. Examples include an invalid number/date and
-  Theme's raw JSON-array text and parse error, subject to Exception 001.
+  Theme's raw JSON-array text and parse error, subject to Exceptions 001 and 002.
 - Locally selected Story publishing/freeze fields or other editable workflow
   fields until their existing authorized save operation confirms them.
 - Any editor with one or more independently saved domains not yet confirmed.
@@ -82,6 +83,14 @@ rejected raw text is observable. For these controls, protection tracks the
 persisted value, dirty state and browser validity signal instead. This exception
 does not guarantee that a browser reports every rejected input or change the
 requirements for other inputs.
+
+### Exception 002: Native Date Inputs
+
+The protection system tracks the current value, dirty state and browser
+validation state where exposed by the browser. Exact rejected raw text entered
+into native date controls is not guaranteed to be observable and therefore
+cannot be guaranteed to participate in dirty-state tracking. Existing native
+date-control behavior is preserved.
 
 ### Does Not Count as Dirty
 
@@ -101,7 +110,7 @@ requirements for other inputs.
   present an incomplete editor as clean.
 - Compare normalized form state with a stable baseline for each independent
   save domain. Keep invalid raw inputs in the comparison, subject to
-  Exception 001 for native number controls.
+  Exceptions 001 and 002 for native number and date controls.
 - On confirmed save, advance only the baseline for the exact fields/domain
   confirmed by that operation. Do not clear the whole editor.
 - Reverting one domain clears only that domain's dirty state. Preserve other

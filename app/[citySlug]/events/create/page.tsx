@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createBrowserClient } from "@/lib/supabase/client";
 
 import EventBasicsForm from "@/components/events/EventBasicsForm";
@@ -12,10 +12,20 @@ import RelationshipSelector from "@/components/relationships/RelationshipSelecto
 
 import { saveCivicLinks, saveCivicRelationships, type CivicRelationship } from "@/lib/admin/civicObjectClient";
 import { useCivicCreate } from "@/hooks/useCivicObjectMutation";
+import { EventsProtectionBoundary, useEventNavigation, useEventProtection } from "@/components/admin/protection/EventsProtection";
+import { eventEraKey, eventMetadataKey, eventRelationshipsKey, type EventMetadataDraft } from "@/lib/protection/eventsAdapter";
 
 export default function CreateEventPage({ params }: { params: { citySlug: string } }) {
+  return <EventsProtectionBoundary><CreateEventForm params={params} /></EventsProtectionBoundary>;
+}
+
+function CreateEventForm({ params }: { params: { citySlug: string } }) {
   const { citySlug } = params;
   const router = useRouter();
+  const protection = useEventProtection(`events:${citySlug}:create`);
+  const { adapter, initialize } = protection;
+  const navigate = useEventNavigation();
+  const inFlight = useRef(false);
 
   const [supabase] = useState(createBrowserClient);
   const mutation = useCivicCreate("event", citySlug, "events");
@@ -32,6 +42,10 @@ export default function CreateEventPage({ params }: { params: { citySlug: string
   const [endDate, setEndDate] = useState<string>("");
   const [tags, setTags] = useState("");
   const [thumbnail360Url, setThumbnail360Url] = useState("");
+  const metadataDraft = useRef<EventMetadataDraft>({
+    name: "", slug: "", eventType: "", description: "", startDate: "", endDate: "", tags: "", thumbnail360Url: "",
+    startDateBadInput: false, endDateBadInput: false,
+  });
 
   // Eras
   const [eras, setEras] = useState<any[]>([]);
@@ -42,6 +56,17 @@ export default function CreateEventPage({ params }: { params: { citySlug: string
   const [artifacts, setArtifacts] = useState<any[]>([]);
   const [stories, setStories] = useState<any[]>([]);
   const [selectedRelationships, setSelectedRelationships] = useState<CivicRelationship[]>([]);
+
+  useEffect(() => {
+    initialize("metadata", eventMetadataKey(metadataDraft.current));
+    initialize("eras", eventEraKey({ selected: [], automatic: [] }));
+    initialize("relationships", eventRelationshipsKey([]));
+  }, [initialize]);
+
+  function updateMetadata(patch: Partial<EventMetadataDraft>) {
+    metadataDraft.current = { ...metadataDraft.current, ...patch };
+    adapter.update("metadata", eventMetadataKey(metadataDraft.current));
+  }
 
   useEffect(() => {
     async function load() {
@@ -97,21 +122,52 @@ export default function CreateEventPage({ params }: { params: { citySlug: string
   }, [citySlug, supabase]);
 
   async function handleCreate() {
-    if (!cityId) return;
-
-    await mutation.create({
-      name, ...(slug.trim() ? { slug } : {}), event_type: eventType, description,
-      start_date: startDate || null, end_date: endDate || null,
-      tags: tags ? tags.split(",").map((t) => t.trim()) : [],
-      thumbnail_360_url: thumbnail360Url || null,
-    }, async (id) => {
-      if (mutation.createdId || selectedEraIds.length) {
-        await saveCivicLinks(supabase, "event_eras", "event_id", "era_id", id, selectedEraIds);
-      }
-      if (mutation.createdId || selectedRelationships.length) {
-        await saveCivicRelationships(supabase, "event", id, selectedRelationships);
-      }
-    }, slug.trim() ? `/${citySlug}/events/${encodeURIComponent(slug)}/edit` : undefined);
+    if (!cityId || inFlight.current || !protection.ready || !adapter.canStart()) return;
+    const metadata = eventMetadataKey({ ...metadataDraft.current, startDateBadInput: false, endDateBadInput: false });
+    const eras = eventEraKey({ selected: selectedEraIds, automatic: [] });
+    const relationships = eventRelationshipsKey(selectedRelationships);
+    let metadataConfirmed = false;
+    let completed = false;
+    try {
+      await mutation.create({
+        name, ...(slug.trim() ? { slug } : {}), event_type: eventType, description,
+        start_date: startDate || null, end_date: endDate || null,
+        tags: tags ? tags.split(",").map((t) => t.trim()) : [],
+        thumbnail_360_url: thumbnail360Url || null,
+      }, async (id) => {
+        adapter.confirmDraft("metadata", metadata);
+        metadataConfirmed = true;
+        if (mutation.createdId || selectedEraIds.length) {
+          adapter.begin("eras");
+          try {
+            await saveCivicLinks(supabase, "event_eras", "event_id", "era_id", id, selectedEraIds);
+            adapter.confirmDraft("eras", eras);
+          } catch (error) {
+            adapter.fail("eras", true);
+            throw error;
+          }
+        }
+        if (mutation.createdId || selectedRelationships.length) {
+          adapter.begin("relationships");
+          try {
+            await saveCivicRelationships(supabase, "event", id, selectedRelationships);
+            adapter.confirmDraft("relationships", relationships);
+          } catch (error) {
+            adapter.fail("relationships", true);
+            throw error;
+          }
+        }
+      }, slug.trim() ? `/${citySlug}/events/${encodeURIComponent(slug)}/edit` : undefined, {
+        onStart: () => { inFlight.current = true; adapter.begin("metadata"); },
+        onConfirmed: () => { completed = true; },
+        onFailure: (unknown) => {
+          if (!metadataConfirmed) adapter.fail("metadata", unknown);
+        },
+        navigate: (target) => { if (navigate("save-redirect")) router.push(target); },
+      });
+    } finally {
+      if (!completed) inFlight.current = false;
+    }
   }
 
   if (loading) return <div className="p-6">Loading…</div>;
@@ -119,21 +175,24 @@ export default function CreateEventPage({ params }: { params: { citySlug: string
   return (
     <div className="p-6 space-y-6 max-w-3xl">
       <h1 className="text-3xl font-bold">Create Event</h1>
-      {mutation.error && <p role="alert">{mutation.error}</p>}
+      {mutation.error && <p role="alert">{protection.unconfirmedRelationships
+        ? `Event created${mutation.createdId ? ` (ID: ${mutation.createdId})` : ""}, but a relationship replacement is unconfirmed. Verify the record before retrying.`
+        : mutation.error}</p>}
+      {protection.unconfirmed && <p role="alert">An operation may have completed. Verify the Event or upload before retrying. If the Event exists, open its edit page instead of creating it again.</p>}
       <p className="civic-create-intro">Events are created pending and unpublished.</p>
-      {mutation.createdId && <p>Metadata was saved. Only relationships will be retried.</p>}
+      {mutation.createdId && <p>Metadata was saved. Verify any unconfirmed relationship outcome before retrying.</p>}
 
       <div className="space-y-8">
-        <fieldset disabled={!!mutation.createdId || mutation.busy || mutation.unconfirmed} className="space-y-8">
+        <fieldset disabled={!!mutation.createdId || mutation.busy || mutation.unconfirmed || !protection.ready || protection.saving || protection.unconfirmed || protection.abandoned} className="space-y-8">
         <EventBasicsForm
           name={name}
-          setName={setName}
+          setName={(value) => { updateMetadata({ name: value }); setName(value); }}
           slug={slug}
-          setSlug={setSlug}
+          setSlug={(value) => { updateMetadata({ slug: value }); setSlug(value); }}
           eventType={eventType}
-          setEventType={setEventType}
+          setEventType={(value) => { updateMetadata({ eventType: value }); setEventType(value); }}
           description={description}
-          setDescription={setDescription}
+          setDescription={(value) => { updateMetadata({ description: value }); setDescription(value); }}
           eventTypeOptions={[
             "Historical",
             "Cultural",
@@ -147,26 +206,26 @@ export default function CreateEventPage({ params }: { params: { citySlug: string
 
         <EventDatesForm
           startDate={startDate}
-          setStartDate={setStartDate}
+          setStartDate={(value: string, badInput = false) => { updateMetadata({ startDate: value, startDateBadInput: badInput }); setStartDate(value); }}
           endDate={endDate}
-          setEndDate={setEndDate}
+          setEndDate={(value: string, badInput = false) => { updateMetadata({ endDate: value, endDateBadInput: badInput }); setEndDate(value); }}
         />
 
         <EventErasForm
           eras={eras}
           selectedEraIds={selectedEraIds}
-          setSelectedEraIds={setSelectedEraIds}
+          setSelectedEraIds={(value: string[]) => { adapter.update("eras", eventEraKey({ selected: value, automatic: [] })); setSelectedEraIds(value); }}
         />
 
         <EventMetadataForm
           tags={tags}
-          setTags={setTags}
+          setTags={(value: string) => { updateMetadata({ tags: value }); setTags(value); }}
           thumbnail360Url={thumbnail360Url}
-          setThumbnail360Url={setThumbnail360Url}
+          setThumbnail360Url={(value: string) => { updateMetadata({ thumbnail360Url: value }); setThumbnail360Url(value); }}
         />
         </fieldset>
 
-        <fieldset disabled={mutation.busy || mutation.unconfirmed}><RelationshipSelector
+        <fieldset disabled={mutation.busy || mutation.unconfirmed || !protection.ready || protection.saving || protection.unconfirmed || protection.abandoned}><RelationshipSelector
           fromType="event"
           fromId={null}
           availableTargets={[
@@ -175,35 +234,35 @@ export default function CreateEventPage({ params }: { params: { citySlug: string
             { type: "story", label: "Stories", items: stories },
           ]}
           initialRelationships={[]}
-          onChange={setSelectedRelationships}
+          onChange={(value) => { adapter.update("relationships", eventRelationshipsKey(value)); setSelectedRelationships(value); }}
         /></fieldset>
 
-        <fieldset disabled={!!mutation.createdId || mutation.busy || mutation.unconfirmed} className="space-y-2">
+        <fieldset disabled={!!mutation.createdId || mutation.busy || mutation.unconfirmed || !protection.ready || protection.saving || protection.unconfirmed || protection.abandoned} className="space-y-2">
   <label className="font-medium">Thumbnail 360° Image</label>
   <input
     type="file"
     accept="image/*"
     onChange={async (e) => {
       const file = e.target.files?.[0];
-      if (!file) return;
+      if (!file || inFlight.current || !adapter.canStart()) return;
 
       const filePath = `thumbnails/events/${Date.now()}-${file.name}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from("public")
-        .upload(filePath, file);
-
-      if (uploadError) {
-        console.error(uploadError);
-        alert("Error uploading thumbnail.");
-        return;
+      inFlight.current = true;
+      adapter.begin("upload");
+      try {
+        const { error: uploadError } = await supabase.storage.from("public").upload(filePath, file);
+        if (uploadError) throw uploadError;
+        const { data: urlData } = supabase.storage.from("public").getPublicUrl(filePath);
+        updateMetadata({ thumbnail360Url: urlData.publicUrl });
+        setThumbnail360Url(urlData.publicUrl);
+        adapter.confirm("upload");
+      } catch (error) {
+        adapter.fail("upload", true);
+        console.error("Event thumbnail upload outcome is unconfirmed:", error);
+        alert("Thumbnail upload outcome is unconfirmed. Verify it before retrying.");
+      } finally {
+        inFlight.current = false;
       }
-
-      const { data: urlData } = supabase.storage
-        .from("public")
-        .getPublicUrl(filePath);
-
-      setThumbnail360Url(urlData.publicUrl);
     }}
     className="border p-2 w-full"
   />
@@ -220,13 +279,13 @@ export default function CreateEventPage({ params }: { params: { citySlug: string
         <div className="civic-action-bar">
           <button
             onClick={handleCreate}
-            disabled={mutation.busy || mutation.unconfirmed || !cityId}
+            disabled={mutation.busy || mutation.unconfirmed || !cityId || !protection.ready || protection.saving || protection.unconfirmed || protection.abandoned}
             className="civic-action-primary"
           >
-            {mutation.busy ? "Saving…" : mutation.createdId ? "Retry Relationships" : "Create Event"}
+            {mutation.busy ? "Saving…" : protection.unconfirmed ? "Verify Before Retry" : mutation.createdId ? "Retry Relationships" : "Create Event"}
           </button>
           <button
-            onClick={() => router.push(`/${citySlug}/events`)}
+            onClick={() => { if (navigate("cancel")) router.push(`/${citySlug}/events`); }}
             className="civic-action-navigation"
           >
             Cancel

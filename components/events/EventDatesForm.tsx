@@ -16,7 +16,7 @@ export default function EventDatesForm({
           type="date"
           className="border p-2 w-full rounded"
           value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
+          onChange={(e) => setStartDate(e.target.value, e.target.validity.badInput)}
         />
       </div>
 
@@ -26,7 +26,7 @@ export default function EventDatesForm({
           type="date"
           className="border p-2 w-full rounded"
           value={endDate}
-          onChange={(e) => setEndDate(e.target.value)}
+          onChange={(e) => setEndDate(e.target.value, e.target.validity.badInput)}
         />
       </div>
     </div>

@@ -75,6 +75,18 @@ const eraProtectionMock = {
     initialize() {}, ready: true, saving: false, unconfirmed: false, abandoned: false,
   }),
 };
+const eventProtectionMock = {
+  EventsProtectionBoundary: function Boundary() {},
+  useEventNavigation: () => () => true,
+  useEventProtection: () => ({
+    adapter: {
+      update() {}, begin() {}, confirmDraft() {}, confirm() {}, fail() {},
+      canStart: () => true, isInitialized: () => false,
+    },
+    initialize() {}, ready: true, saving: false, unconfirmed: false, abandoned: false,
+  }),
+};
+const eventAdapter = load("lib/protection/eventsAdapter.ts");
 
 function renderNeighborhoodForm(tree) {
   const form = tree.props.children;
@@ -133,14 +145,18 @@ test("civic client validates object-specific audit confirmation and action flags
         "@/lib/supabase/client": { createBrowserClient: () => fakeReadClient(null) },
         "@/components/admin/protection/NeighborhoodsProtection": neighborhoodProtectionMock,
         "@/components/admin/protection/ErasProtection": eraProtectionMock,
+        "@/components/admin/protection/EventsProtection": eventProtectionMock,
+        "@/lib/protection/eventsAdapter": eventAdapter,
         "@/hooks/useCivicObjectMutation": {
           useCivicCreate: (objectType) => {
             assert.equal(objectType, type);
             return {
               busy: false, unconfirmed: false, createdId: null, error: null,
-              create: async (data, saveLinks) => {
+              create: async (data, saveLinks, _destination, observer) => {
                 calls.push(data);
+                observer?.onStart();
                 if (saveLinks) await saveLinks("object-id");
+                observer?.onConfirmed();
               },
             };
           },
@@ -171,7 +187,7 @@ test("civic client validates object-specific audit confirmation and action flags
       const render = () => {
         react.begin();
         const tree = page({ params: { citySlug: "seattle" } });
-        return type === "neighborhood" || type === "era" ? renderNeighborhoodForm(tree) : tree;
+        return type === "neighborhood" || type === "era" || type === "event" ? renderNeighborhoodForm(tree) : tree;
       };
       render();
       await new Promise((resolve) => setImmediate(resolve));
@@ -260,6 +276,8 @@ for (const [type, spec] of Object.entries(pageSpecs)) {
       "@/lib/supabase/client": { createBrowserClient: () => fakeReadClient(object) },
       "@/components/admin/protection/NeighborhoodsProtection": neighborhoodProtectionMock,
       "@/components/admin/protection/ErasProtection": eraProtectionMock,
+      "@/components/admin/protection/EventsProtection": eventProtectionMock,
+      "@/lib/protection/eventsAdapter": eventAdapter,
       "@/hooks/useCivicObjectMutation": {
         useCivicEdit: (objectType) => {
           assert.equal(objectType, type);
@@ -292,7 +310,7 @@ for (const [type, spec] of Object.entries(pageSpecs)) {
     const render = () => {
       react.begin();
       const tree = page({ params: { citySlug: "seattle", [`${type}Slug`]: "test" } });
-      if (type === "neighborhood" || type === "era") return renderNeighborhoodForm(tree);
+      if (type === "neighborhood" || type === "era" || type === "event") return renderNeighborhoodForm(tree);
       return type === "moment" && typeof tree.type === "function" ? tree.type(tree.props) : tree;
     };
     render();
