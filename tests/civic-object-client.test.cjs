@@ -59,6 +59,19 @@ function find(node, predicate) {
 
 const types = ["event", "artifact", "neighborhood", "era", "moment"];
 const client = load("lib/admin/civicObjectClient.ts");
+const neighborhoodProtectionMock = {
+  NeighborhoodsProtectionBoundary: function Boundary() {},
+  useNeighborhoodNavigation: () => () => true,
+  useNeighborhoodProtection: () => ({
+    adapter: { update() {}, begin() {}, confirmMetadata() {}, confirmLifecycle() {}, fail() {}, canStart: () => true },
+    initialize() {}, ready: true, saving: false, unconfirmed: false, abandoned: false,
+  }),
+};
+
+function renderNeighborhoodForm(tree) {
+  const form = tree.props.children;
+  return form.type(form.props);
+}
 
 test("civic client validates object-specific audit confirmation and action flags", () => {
   for (const type of types) {
@@ -110,6 +123,7 @@ test("civic client validates object-specific audit confirmation and action flags
         react,
         "next/navigation": { useRouter: () => ({ push() {} }) },
         "@/lib/supabase/client": { createBrowserClient: () => fakeReadClient(null) },
+        "@/components/admin/protection/NeighborhoodsProtection": neighborhoodProtectionMock,
         "@/hooks/useCivicObjectMutation": {
           useCivicCreate: (objectType) => {
             assert.equal(objectType, type);
@@ -145,7 +159,11 @@ test("civic client validates object-specific audit confirmation and action flags
         mocks[`@/components/${folder}/${name}`] = { __esModule: true, default: component };
       }
       const page = load(`app/[citySlug]/${spec.plural}/create/page.tsx`, mocks).default;
-      const render = () => { react.begin(); return page({ params: { citySlug: "seattle" } }); };
+      const render = () => {
+        react.begin();
+        const tree = page({ params: { citySlug: "seattle" } });
+        return type === "neighborhood" ? renderNeighborhoodForm(tree) : tree;
+      };
       render();
       await new Promise((resolve) => setImmediate(resolve));
       let tree = render();
@@ -221,6 +239,7 @@ for (const [type, spec] of Object.entries(pageSpecs)) {
       react,
       "next/navigation": { useRouter: () => ({ push() {} }) },
       "@/lib/supabase/client": { createBrowserClient: () => fakeReadClient(object) },
+      "@/components/admin/protection/NeighborhoodsProtection": neighborhoodProtectionMock,
       "@/hooks/useCivicObjectMutation": {
         useCivicEdit: (objectType) => {
           assert.equal(objectType, type);
@@ -253,6 +272,7 @@ for (const [type, spec] of Object.entries(pageSpecs)) {
     const render = () => {
       react.begin();
       const tree = page({ params: { citySlug: "seattle", [`${type}Slug`]: "test" } });
+      if (type === "neighborhood") return renderNeighborhoodForm(tree);
       return type === "moment" && typeof tree.type === "function" ? tree.type(tree.props) : tree;
     };
     render();

@@ -9,6 +9,16 @@ import {
 
 type Metadata = Record<string, string | number | string[] | null>;
 
+type MutationObserver = {
+  onStart: () => void;
+  onConfirmed: () => void;
+  onFailure: (unconfirmed: boolean) => void;
+};
+
+type SaveObserver = MutationObserver & {
+  navigate: (destination: string) => void;
+};
+
 export function useCivicCreate(type: CivicType, citySlug: string, listPath: string) {
   const router = useRouter();
   const [createdId, setCreatedId] = useState<string | null>(null);
@@ -16,8 +26,9 @@ export function useCivicCreate(type: CivicType, citySlug: string, listPath: stri
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function create(data: Metadata, saveLinks?: (id: string) => Promise<void>, destination?: string) {
+  async function create(data: Metadata, saveLinks?: (id: string) => Promise<void>, destination?: string, observer?: SaveObserver) {
     if (busy || unconfirmed) return;
+    observer?.onStart();
     setBusy(true);
     setError(null);
     let id = createdId;
@@ -31,9 +42,13 @@ export function useCivicCreate(type: CivicType, citySlug: string, listPath: stri
         setCreatedId(id);
       }
       if (saveLinks) await saveLinks(id);
-      router.push(destination ?? `/${citySlug}/${listPath}`);
+      if (!observer) {
+        router.push(destination ?? `/${citySlug}/${listPath}`);
+        return;
+      }
     } catch (error) {
       console.error(`Failed to create ${type} or save relationships:`, error);
+      observer?.onFailure(!(error instanceof CivicRequestError) || error.unconfirmed || !!id);
       if (id) {
         setError(error instanceof CivicRequestError
           ? `Record created (ID: ${id}). ${error.message}`
@@ -42,9 +57,13 @@ export function useCivicCreate(type: CivicType, citySlug: string, listPath: stri
         setUnconfirmed(!(error instanceof CivicRequestError) || error.unconfirmed);
         setError(error instanceof CivicRequestError ? error.message : "Creation outcome is unconfirmed. Verify before retrying.");
       }
+      return;
     } finally {
       setBusy(false);
     }
+    observer.onConfirmed();
+    const target = destination ?? `/${citySlug}/${listPath}`;
+    observer.navigate(target);
   }
   return { create, createdId, busy, unconfirmed, error };
 }
@@ -71,8 +90,9 @@ export function useCivicEdit(type: CivicType, id: string | null, citySlug: strin
     return () => { active = false; };
   }, [id, type, url]);
 
-  async function save(data: Metadata, destination?: string) {
+  async function save(data: Metadata, destination?: string, observer?: SaveObserver) {
     if (!id || busy || unconfirmed || !actions?.canEdit) return;
+    observer?.onStart();
     setBusy(true); setError(null); setMessage(null);
     try {
       const body = await civicRequest(url, {
@@ -81,12 +101,20 @@ export function useCivicEdit(type: CivicType, id: string | null, citySlug: strin
       if (readCivicMutation(body, type) !== id) {
         throw new CivicRequestError("Request outcome is unconfirmed. Verify the record before retrying.", true);
       }
-      router.push(destination ?? `/${citySlug}/${listPath}`);
+      if (!observer) {
+        router.push(destination ?? `/${citySlug}/${listPath}`);
+        return;
+      }
     } catch (error) {
       console.error(`Failed to save ${type} metadata:`, error);
+      observer?.onFailure(!(error instanceof CivicRequestError) || error.unconfirmed);
       setUnconfirmed(!(error instanceof CivicRequestError) || error.unconfirmed);
       setError(error instanceof CivicRequestError ? error.message : "Save outcome is unconfirmed. Verify before retrying.");
+      return;
     } finally { setBusy(false); }
+    observer.onConfirmed();
+    const target = destination ?? `/${citySlug}/${listPath}`;
+    observer.navigate(target);
   }
 
   async function saveLinks(save: () => Promise<void>) {
@@ -102,12 +130,13 @@ export function useCivicEdit(type: CivicType, id: string | null, citySlug: strin
     } finally { setBusy(false); }
   }
 
-  async function transition(operation: "approve" | "hide" | "restore") {
+  async function transition(operation: "approve" | "hide" | "restore", observer?: MutationObserver) {
     if (!id || busy || unconfirmed || !actions) return;
     if (!actions[operation === "approve" ? "canApprove" : operation === "hide" ? "canHide" : "canRestore"]) return;
     const prompt = operation === "approve" ? "Approve and publish this record?"
       : operation === "hide" ? "Hide this record?" : "Restore this record to pending and unpublished?";
     if (!confirm(prompt)) return;
+    observer?.onStart();
     setBusy(true); setError(null); setMessage(null);
     let confirmed = false;
     try {
@@ -116,6 +145,7 @@ export function useCivicEdit(type: CivicType, id: string | null, citySlug: strin
         throw new CivicRequestError("Request outcome is unconfirmed. Verify the record before retrying.", true);
       }
       confirmed = true;
+      observer?.onConfirmed();
       setActions(readCivicActions(await civicRequest(url)));
     } catch (error) {
       console.error(`Failed ${type} lifecycle action:`, error);
@@ -124,6 +154,7 @@ export function useCivicEdit(type: CivicType, id: string | null, citySlug: strin
         setError("Lifecycle action succeeded, but permissions could not be refreshed. Reload to continue.");
       } else {
         const uncertain = !(error instanceof CivicRequestError) || error.unconfirmed;
+        observer?.onFailure(uncertain);
         setUnconfirmed(uncertain);
         setError(error instanceof CivicRequestError ? error.message : "Action outcome is unconfirmed. Verify before retrying.");
         if (!uncertain) {
