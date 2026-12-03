@@ -7,6 +7,7 @@ import { AdminNav } from "@/components/admin/AdminNav";
 import { ROLE_DISPLAY } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
 import { loadShellIdentity, type ShellIdentity } from "@/lib/admin/shellIdentity";
+import type { NavigationSource } from "@/lib/protection/types";
 
 const IDENTITY_TIMEOUT_MS = 10000;
 
@@ -14,8 +15,49 @@ const IDENTITY_TIMEOUT_MS = 10000;
 // shell fails open: until (or unless) identity arrives the page renders alone.
 // Children keep one stable position in the tree so they never remount when the
 // chrome appears. Nothing here influences authorization or page content.
-export function CivicShell({ title, children }: { title: string; children: React.ReactNode }) {
+export function CivicShell({
+  title,
+  children,
+  onBeforeNavigate,
+}: {
+  title: string;
+  children: React.ReactNode;
+  onBeforeNavigate?: (href: string, source: NavigationSource) => boolean;
+}) {
   const [identity, setIdentity] = useState<ShellIdentity | null>(null);
+
+  function handleNavigationCapture(event: React.MouseEvent<HTMLDivElement>) {
+    if (
+      !onBeforeNavigate ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const anchor = target.closest<HTMLAnchorElement>("a[href]");
+    if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+
+    const destination = new URL(anchor.href, window.location.href);
+    if (destination.origin !== window.location.origin) return;
+    if (
+      destination.pathname === window.location.pathname &&
+      destination.search === window.location.search
+    ) {
+      return;
+    }
+
+    const source: NavigationSource = anchor.closest("header, [aria-label='Admin navigation']")
+      ? "shell-link"
+      : "page-link";
+    if (!onBeforeNavigate(destination.href, source)) event.preventDefault();
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -35,7 +77,10 @@ export function CivicShell({ title, children }: { title: string; children: React
   const shelled = identity !== null;
 
   return (
-    <div className={shelled ? "min-h-screen bg-background text-foreground" : undefined}>
+    <div
+      className={shelled ? "min-h-screen bg-background text-foreground" : undefined}
+      onClickCapture={handleNavigationCapture}
+    >
       {identity ? (
         <header className="border-b border-border bg-card">
           <div className="mx-auto flex max-w-screen-2xl flex-col gap-4 px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
@@ -58,7 +103,17 @@ export function CivicShell({ title, children }: { title: string; children: React
               >
                 Change password
               </Link>
-              <form action={logoutAction}>
+              <form
+                action={logoutAction}
+                onSubmit={(event) => {
+                  if (
+                    onBeforeNavigate &&
+                    !onBeforeNavigate(window.location.href, "shell-link")
+                  ) {
+                    event.preventDefault();
+                  }
+                }}
+              >
                 <Button type="submit" variant="outline" size="sm">
                   Log out
                 </Button>

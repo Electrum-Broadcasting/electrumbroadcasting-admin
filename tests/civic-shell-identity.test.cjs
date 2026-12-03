@@ -125,9 +125,15 @@ test("shell ownership covers Place list, create and edit but not public detail o
   ];
   for (const file of layouts) {
     const source = fs.readFileSync(path.join(root, file), "utf8");
-    assert.match(source, /<CivicShell title="Places">/);
+    assert.match(source, /<PlacesProtectionBoundary title="Places">/);
     assert.doesNotMatch(source, /getAdminContext|resolveAdminContext|auth\.get|supabase|await |async /);
   }
+  const protectionBoundary = fs.readFileSync(
+    path.join(root, "components/admin/protection/PlacesProtection.tsx"),
+    "utf8",
+  );
+  assert.match(protectionBoundary, /<ProtectionProvider>/);
+  assert.match(protectionBoundary, /<CivicShell title={title} onBeforeNavigate={requestNavigation}>/);
   for (const file of ["app/[citySlug]/places/(shell)/page.tsx", "app/[citySlug]/places/(shell)/create/page.tsx",
     "app/[citySlug]/places/[placeSlug]/(shell)/edit/page.tsx"]) {
     assert.ok(fs.existsSync(path.join(root, file)), file);

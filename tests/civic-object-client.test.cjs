@@ -33,6 +33,11 @@ function fakeReact() {
       if (!(index in states)) states[index] = typeof initial === "function" ? initial() : initial;
       return [states[index], (value) => { states[index] = value; }];
     },
+    useRef(initial) {
+      const index = cursor++;
+      if (!(index in states)) states[index] = { current: initial };
+      return states[index];
+    },
     useEffect(effect, dependencies) {
       const index = cursor++;
       if (!effects[index] || dependencies.some((value, i) => value !== effects[index][i])) {
@@ -252,7 +257,7 @@ for (const [type, spec] of Object.entries(pageSpecs)) {
     };
     render();
     await new Promise((resolve) => setImmediate(resolve));
-    const tree = render();
+    let tree = render();
     assert.ok(find(tree, (node) => node.type === stubs.CivicLifecycleControls));
     assert.equal(find(tree, (node) => node.type === "button" && typeof node.props.children === "string"
       && node.props.children.startsWith("Delete")), undefined);
@@ -434,13 +439,49 @@ test("Place workflow presentation retains confirmations, endpoints, and list nav
   const calls = [];
   const pushes = [];
   const prompts = [];
-  const place = { id: "place-id", name: "Place", slug: "place", status: "pending", is_published: false };
+  let dirtyMetadata = false;
+  let abandonedMetadata = 0;
+  const place = {
+    id: "place-id",
+    city_id: "city-id",
+    name: "Place",
+    slug: "place",
+    status: "pending",
+    is_published: false,
+  };
   const actions = { status: "pending", isPublished: false, canEdit: true, canApprove: true, canHide: false, canRestore: false };
   const originalFetch = global.fetch;
   const originalConfirm = global.confirm;
   t.after(() => { global.fetch = originalFetch; global.confirm = originalConfirm; });
   global.fetch = async (url, init) => {
     calls.push({ url, init });
+    if (init?.method === "POST") {
+      const operation = url.split("/").at(-1);
+      return {
+        ok: true,
+        json: async () => ({
+          result: {
+            place_id: place.id,
+            city_id: place.city_id,
+            audit_id: "audit-id",
+            operation,
+          },
+        }),
+      };
+    }
+    if (init?.method === "PATCH") {
+      return {
+        ok: true,
+        json: async () => ({
+          result: {
+            place_id: place.id,
+            city_id: place.city_id,
+            audit_id: "audit-id",
+            operation: "edit_metadata",
+          },
+        }),
+      };
+    }
     return { ok: true, json: async () => ({ actions }) };
   };
   let confirmed = false;
@@ -450,11 +491,41 @@ test("Place workflow presentation retains confirmations, endpoints, and list nav
     "next/navigation": { useRouter: () => ({ push: (url) => pushes.push(url) }) },
     "@/lib/supabase/client": { createBrowserClient: () => fakeReadClient(place) },
     "@/components/admin/CivicLifecycleControls": { __esModule: true, default: controls },
+    "@/lib/protection/placesAdapter": {
+      isPlaceMutationConfirmation: () => true,
+      placeDraftFromRecord: () => ({}),
+      placeDraftToMutationData: () => ({ ok: true, data: {} }),
+    },
+    "@/components/admin/protection/PlacesProtection": {
+      usePlacesProtection: () => ({
+        adapter: {
+          initialize() {},
+          updateDraft() {},
+          beginMetadataSave() {},
+          confirmMetadataSave: (draft) => draft,
+          failMetadataSave() {},
+          markMetadataUnconfirmed() {},
+          beginLifecycle() {},
+          confirmLifecycle() {},
+          failLifecycle() {},
+          markLifecycleUnconfirmed() {},
+          abandonMetadata() { abandonedMetadata += 1; },
+        },
+        isReady: true,
+        isSaving: false,
+        isUnconfirmed: false,
+        isAbandoned: false,
+        lifecycleUnconfirmed: false,
+        hasUnsavedMetadata: dirtyMetadata,
+        initialize() {},
+      }),
+      usePlacesNavigation: () => () => true,
+    },
   }).default;
   const render = () => { react.begin(); return page({ params: { citySlug: "seattle", placeSlug: "place" } }); };
   render();
   await new Promise((resolve) => setImmediate(resolve));
-  const tree = render();
+  let tree = render();
   const panel = find(tree, (node) => node.type === controls);
   assert.deepEqual(panel.props.actions, actions);
   await panel.props.transition("approve");
@@ -471,6 +542,16 @@ test("Place workflow presentation retains confirmations, endpoints, and list nav
     assert.equal(calls.at(-1).init.method, "POST");
     assert.equal(pushes.at(-1), "/seattle/places");
   }
+  dirtyMetadata = true;
+  const dirtyTree = render();
+  const dirtyPanel = find(dirtyTree, (node) => node.type === controls);
+  await dirtyPanel.props.transition("approve");
+  assert.match(prompts.at(-1), /unsaved Place metadata/);
+  assert.equal(abandonedMetadata, 1);
+  assert.equal(pushes.at(-1), "/seattle/places");
+
+  dirtyMetadata = false;
+  tree = render();
   await find(tree, (node) => node.type === "button" && node.props.children === "Save Changes").props.onClick();
   assert.equal(calls.at(-1).url, "/api/admin/civic-places/place-id");
   assert.equal(calls.at(-1).init.method, "PATCH");
