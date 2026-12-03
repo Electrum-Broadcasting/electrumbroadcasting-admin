@@ -1,12 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createBrowserClient } from "@/lib/supabase/client";
 
 import RelationshipSelector from "@/components/relationships/RelationshipSelector";
 import { saveCivicRelationships, type CivicRelationship } from "@/lib/admin/civicObjectClient";
 import { useCivicCreate } from "@/hooks/useCivicObjectMutation";
+import { ArtifactsProtectionBoundary, useArtifactNavigation, useArtifactProtection } from "@/components/admin/protection/ArtifactsProtection";
+import { artifactMediaKey, artifactMetadataKey, artifactRelationshipsKey, artifactSubmittedMetadataKey, type ArtifactMediaDraft, type ArtifactMetadataDraft } from "@/lib/protection/artifactsAdapter";
 
 interface CreateArtifactPageProps {
   params: {
@@ -15,8 +17,16 @@ interface CreateArtifactPageProps {
 }
 
 export default function CreateArtifactPage({ params }: CreateArtifactPageProps) {
+  return <ArtifactsProtectionBoundary><CreateArtifactForm params={params} /></ArtifactsProtectionBoundary>;
+}
+
+function CreateArtifactForm({ params }: CreateArtifactPageProps) {
   const { citySlug } = params;
   const router = useRouter();
+  const protection = useArtifactProtection(`artifacts:${citySlug}:create`);
+  const { adapter, initialize } = protection;
+  const navigate = useArtifactNavigation();
+  const inFlight = useRef(false);
 
   const [supabase] = useState(createBrowserClient);
   const mutation = useCivicCreate("artifact", citySlug, "artifacts");
@@ -38,6 +48,10 @@ export default function CreateArtifactPage({ params }: CreateArtifactPageProps) 
   // Metadata
   const [year, setYear] = useState<number | null>(null);
   const [tags, setTags] = useState("");
+  const metadataDraft = useRef<ArtifactMetadataDraft>({
+    title: "", slug: "", description: "", artifactType: "", year: null, yearBadInput: false, tags: "",
+  });
+  const mediaDraft = useRef<ArtifactMediaDraft>({ heroImageUrl: "", hero360Url: "", mediaUrls: [] });
 
   // Relationship targets
   const [events, setEvents] = useState<any[]>([]);
@@ -46,6 +60,22 @@ export default function CreateArtifactPage({ params }: CreateArtifactPageProps) 
 
   // Unified relationships
   const [selectedRelationships, setSelectedRelationships] = useState<CivicRelationship[]>([]);
+
+  useEffect(() => {
+    initialize("metadata", artifactMetadataKey(metadataDraft.current));
+    initialize("media", artifactMediaKey(mediaDraft.current));
+    initialize("relationships", artifactRelationshipsKey([]));
+  }, [initialize]);
+
+  function updateMetadata(patch: Partial<ArtifactMetadataDraft>) {
+    metadataDraft.current = { ...metadataDraft.current, ...patch };
+    adapter.update("metadata", artifactMetadataKey(metadataDraft.current));
+  }
+
+  function updateMedia(patch: Partial<ArtifactMediaDraft>) {
+    mediaDraft.current = { ...mediaDraft.current, ...patch };
+    adapter.update("media", artifactMediaKey(mediaDraft.current));
+  }
 
   useEffect(() => {
     async function load() {
@@ -95,17 +125,45 @@ export default function CreateArtifactPage({ params }: CreateArtifactPageProps) 
   }, [citySlug, supabase]);
 
   async function handleCreate() {
-    if (!cityId) return;
-
-    await mutation.create({
-      title, ...(slug.trim() ? { slug } : {}), description, artifact_type: artifactType,
-      hero_image_url: heroImageUrl, hero_360_url: hero360Url, media_urls: mediaUrls,
-      year, tags: tags ? tags.split(",").map((t) => t.trim()) : [],
-    }, async (id) => {
-      if (mutation.createdId || selectedRelationships.length) {
-        await saveCivicRelationships(supabase, "artifact", id, selectedRelationships);
-      }
-    }, slug.trim() ? `/${citySlug}/artifacts/${encodeURIComponent(slug)}/edit` : undefined);
+    if (!cityId || inFlight.current || !protection.ready || !adapter.canStart()) return;
+    const metadata = artifactSubmittedMetadataKey(metadataDraft.current);
+    const media = artifactMediaKey(mediaDraft.current);
+    const relationships = artifactRelationshipsKey(selectedRelationships);
+    let recordConfirmed = false;
+    let completed = false;
+    try {
+      await mutation.create({
+        title, ...(slug.trim() ? { slug } : {}), description, artifact_type: artifactType,
+        hero_image_url: heroImageUrl, hero_360_url: hero360Url, media_urls: mediaUrls,
+        year, tags: tags ? tags.split(",").map((t) => t.trim()) : [],
+      }, async (id) => {
+        adapter.confirmDraft("metadata", metadata);
+        adapter.confirmDraft("media", media);
+        recordConfirmed = true;
+        if (mutation.createdId || selectedRelationships.length) {
+          adapter.begin("relationships");
+          try {
+            await saveCivicRelationships(supabase, "artifact", id, selectedRelationships);
+            adapter.confirmDraft("relationships", relationships);
+          } catch (error) {
+            adapter.fail("relationships", true);
+            throw error;
+          }
+        }
+      }, slug.trim() ? `/${citySlug}/artifacts/${encodeURIComponent(slug)}/edit` : undefined, {
+        onStart: () => { inFlight.current = true; adapter.begin("metadata"); adapter.begin("media"); },
+        onConfirmed: () => { completed = true; },
+        onFailure: (unknown) => {
+          if (!recordConfirmed) {
+            adapter.fail("metadata", unknown);
+            adapter.fail("media", unknown);
+          }
+        },
+        navigate: (target) => { if (navigate("save-redirect")) router.push(target); },
+      });
+    } finally {
+      if (!completed) inFlight.current = false;
+    }
   }
 
   if (loading) return <div className="p-6">Loading…</div>;
@@ -113,40 +171,43 @@ export default function CreateArtifactPage({ params }: CreateArtifactPageProps) 
   return (
     <div className="p-6 space-y-6 max-w-3xl">
       <h1 className="text-3xl font-bold">Create Artifact</h1>
-      {mutation.error && <p role="alert">{mutation.error}</p>}
+      {mutation.error && <p role="alert">{protection.unconfirmedRelationships
+        ? `Artifact created${mutation.createdId ? ` (ID: ${mutation.createdId})` : ""}, but relationship replacement is unconfirmed. Verify the record before retrying.`
+        : mutation.error}</p>}
+      {protection.unconfirmed && <p role="alert">An operation may have completed. Verify the Artifact before retrying. If it exists, open its edit page instead of creating it again.</p>}
       <p className="civic-create-intro">Artifacts are created pending and unpublished.</p>
-      {mutation.createdId && <p>Metadata was saved. Only relationships will be retried.</p>}
+      {mutation.createdId && <p>Metadata and media were saved. Verify any unconfirmed relationship outcome before retrying.</p>}
 
       <div className="space-y-8">
-        <fieldset disabled={!!mutation.createdId || mutation.busy || mutation.unconfirmed} className="space-y-8">
+        <fieldset disabled={!!mutation.createdId || mutation.busy || mutation.unconfirmed || !protection.ready || protection.saving || protection.unconfirmed || protection.abandoned} className="space-y-8">
 
         {/* Basics */}
         <input
           className="border p-2 w-full"
           placeholder="Title"
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => { updateMetadata({ title: e.target.value }); setTitle(e.target.value); }}
         />
 
         <input
           className="border p-2 w-full"
           placeholder="Slug"
           value={slug}
-          onChange={(e) => setSlug(e.target.value)}
+          onChange={(e) => { updateMetadata({ slug: e.target.value }); setSlug(e.target.value); }}
         />
 
         <textarea
           className="border p-2 w-full"
           placeholder="Description"
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => { updateMetadata({ description: e.target.value }); setDescription(e.target.value); }}
         />
 
         <input
           className="border p-2 w-full"
           placeholder="Artifact Type"
           value={artifactType}
-          onChange={(e) => setArtifactType(e.target.value)}
+          onChange={(e) => { updateMetadata({ artifactType: e.target.value }); setArtifactType(e.target.value); }}
         />
 
         {/* Media */}
@@ -154,14 +215,14 @@ export default function CreateArtifactPage({ params }: CreateArtifactPageProps) 
           className="border p-2 w-full"
           placeholder="Hero Image URL"
           value={heroImageUrl}
-          onChange={(e) => setHeroImageUrl(e.target.value)}
+          onChange={(e) => { updateMedia({ heroImageUrl: e.target.value }); setHeroImageUrl(e.target.value); }}
         />
 
         <input
           className="border p-2 w-full"
           placeholder="Hero 360° URL"
           value={hero360Url}
-          onChange={(e) => setHero360Url(e.target.value)}
+          onChange={(e) => { updateMedia({ hero360Url: e.target.value }); setHero360Url(e.target.value); }}
         />
 
         {/* Media URLs array */}
@@ -176,13 +237,16 @@ export default function CreateArtifactPage({ params }: CreateArtifactPageProps) 
                 onChange={(e) => {
                   const updated = [...mediaUrls];
                   updated[idx] = e.target.value;
+                  updateMedia({ mediaUrls: updated });
                   setMediaUrls(updated);
                 }}
               />
               <button
                 className="bg-red-600 text-white px-3 rounded"
                 onClick={() => {
-                  setMediaUrls(mediaUrls.filter((_, i) => i !== idx));
+                  const updated = mediaUrls.filter((_, i) => i !== idx);
+                  updateMedia({ mediaUrls: updated });
+                  setMediaUrls(updated);
                 }}
               >
                 X
@@ -192,7 +256,7 @@ export default function CreateArtifactPage({ params }: CreateArtifactPageProps) 
 
           <button
             className="bg-gray-300 px-3 py-1 rounded"
-            onClick={() => setMediaUrls([...mediaUrls, ""])}
+            onClick={() => { const updated = [...mediaUrls, ""]; updateMedia({ mediaUrls: updated }); setMediaUrls(updated); }}
           >
             Add Media URL
           </button>
@@ -204,19 +268,23 @@ export default function CreateArtifactPage({ params }: CreateArtifactPageProps) 
           placeholder="Year"
           type="number"
           value={year ?? ""}
-          onChange={(e) => setYear(e.target.value === "" ? null : Number(e.target.value))}
+          onChange={(e) => {
+            const value = e.target.value === "" ? null : Number(e.target.value);
+            updateMetadata({ year: value, yearBadInput: e.target.validity.badInput });
+            setYear(value);
+          }}
         />
 
         <input
           className="border p-2 w-full"
           placeholder="Tags (comma separated)"
           value={tags}
-          onChange={(e) => setTags(e.target.value)}
+          onChange={(e) => { updateMetadata({ tags: e.target.value }); setTags(e.target.value); }}
         />
 
         </fieldset>
         {/* Relationships */}
-        <fieldset disabled={mutation.busy || mutation.unconfirmed}><RelationshipSelector
+        <fieldset disabled={mutation.busy || mutation.unconfirmed || !protection.ready || protection.saving || protection.unconfirmed || protection.abandoned}><RelationshipSelector
           fromType="artifact"
           fromId={null}
           availableTargets={[
@@ -225,20 +293,20 @@ export default function CreateArtifactPage({ params }: CreateArtifactPageProps) 
             { type: "story", label: "Stories", items: stories },
           ]}
           initialRelationships={[]}
-          onChange={setSelectedRelationships}
+          onChange={(value) => { adapter.update("relationships", artifactRelationshipsKey(value)); setSelectedRelationships(value); }}
         /></fieldset>
 
         {/* Actions */}
         <div className="civic-action-bar">
           <button
             onClick={handleCreate}
-            disabled={mutation.busy || mutation.unconfirmed || !cityId}
+            disabled={mutation.busy || mutation.unconfirmed || !cityId || !protection.ready || protection.saving || protection.unconfirmed || protection.abandoned}
             className="civic-action-primary"
           >
-            {mutation.busy ? "Saving…" : mutation.createdId ? "Retry Relationships" : "Create Artifact"}
+            {mutation.busy ? "Saving…" : protection.unconfirmed ? "Verify Before Retry" : mutation.createdId ? "Retry Relationships" : "Create Artifact"}
           </button>
           <button
-            onClick={() => router.push(`/${citySlug}/artifacts`)}
+            onClick={() => { if (navigate("cancel")) router.push(`/${citySlug}/artifacts`); }}
             className="civic-action-navigation"
           >
             Cancel

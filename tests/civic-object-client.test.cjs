@@ -87,6 +87,18 @@ const eventProtectionMock = {
   }),
 };
 const eventAdapter = load("lib/protection/eventsAdapter.ts");
+const artifactProtectionMock = {
+  ArtifactsProtectionBoundary: function Boundary() {},
+  useArtifactNavigation: () => () => true,
+  useArtifactProtection: () => ({
+    adapter: {
+      update() {}, begin() {}, confirmDraft() {}, confirmLifecycle() {}, fail() {},
+      canStart: () => true, isInitialized: () => false,
+    },
+    initialize() {}, ready: true, saving: false, unconfirmed: false, abandoned: false,
+  }),
+};
+const artifactAdapter = load("lib/protection/artifactsAdapter.ts", { "@/lib/protection/eventsAdapter": eventAdapter });
 
 function renderNeighborhoodForm(tree) {
   const form = tree.props.children;
@@ -147,6 +159,8 @@ test("civic client validates object-specific audit confirmation and action flags
         "@/components/admin/protection/ErasProtection": eraProtectionMock,
         "@/components/admin/protection/EventsProtection": eventProtectionMock,
         "@/lib/protection/eventsAdapter": eventAdapter,
+        "@/components/admin/protection/ArtifactsProtection": artifactProtectionMock,
+        "@/lib/protection/artifactsAdapter": artifactAdapter,
         "@/hooks/useCivicObjectMutation": {
           useCivicCreate: (objectType) => {
             assert.equal(objectType, type);
@@ -187,7 +201,7 @@ test("civic client validates object-specific audit confirmation and action flags
       const render = () => {
         react.begin();
         const tree = page({ params: { citySlug: "seattle" } });
-        return type === "neighborhood" || type === "era" || type === "event" ? renderNeighborhoodForm(tree) : tree;
+        return ["neighborhood", "era", "event", "artifact"].includes(type) ? renderNeighborhoodForm(tree) : tree;
       };
       render();
       await new Promise((resolve) => setImmediate(resolve));
@@ -278,6 +292,8 @@ for (const [type, spec] of Object.entries(pageSpecs)) {
       "@/components/admin/protection/ErasProtection": eraProtectionMock,
       "@/components/admin/protection/EventsProtection": eventProtectionMock,
       "@/lib/protection/eventsAdapter": eventAdapter,
+      "@/components/admin/protection/ArtifactsProtection": artifactProtectionMock,
+      "@/lib/protection/artifactsAdapter": artifactAdapter,
       "@/hooks/useCivicObjectMutation": {
         useCivicEdit: (objectType) => {
           assert.equal(objectType, type);
@@ -310,7 +326,7 @@ for (const [type, spec] of Object.entries(pageSpecs)) {
     const render = () => {
       react.begin();
       const tree = page({ params: { citySlug: "seattle", [`${type}Slug`]: "test" } });
-      if (type === "neighborhood" || type === "era" || type === "event") return renderNeighborhoodForm(tree);
+      if (["neighborhood", "era", "event", "artifact"].includes(type)) return renderNeighborhoodForm(tree);
       return type === "moment" && typeof tree.type === "function" ? tree.type(tree.props) : tree;
     };
     render();
