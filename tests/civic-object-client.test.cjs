@@ -67,6 +67,14 @@ const neighborhoodProtectionMock = {
     initialize() {}, ready: true, saving: false, unconfirmed: false, abandoned: false,
   }),
 };
+const eraProtectionMock = {
+  ErasProtectionBoundary: function Boundary() {},
+  useEraNavigation: () => () => true,
+  useEraProtection: () => ({
+    adapter: { update() {}, begin() {}, confirmMetadata() {}, confirmLifecycle() {}, fail() {}, canStart: () => true },
+    initialize() {}, ready: true, saving: false, unconfirmed: false, abandoned: false,
+  }),
+};
 
 function renderNeighborhoodForm(tree) {
   const form = tree.props.children;
@@ -124,6 +132,7 @@ test("civic client validates object-specific audit confirmation and action flags
         "next/navigation": { useRouter: () => ({ push() {} }) },
         "@/lib/supabase/client": { createBrowserClient: () => fakeReadClient(null) },
         "@/components/admin/protection/NeighborhoodsProtection": neighborhoodProtectionMock,
+        "@/components/admin/protection/ErasProtection": eraProtectionMock,
         "@/hooks/useCivicObjectMutation": {
           useCivicCreate: (objectType) => {
             assert.equal(objectType, type);
@@ -162,7 +171,7 @@ test("civic client validates object-specific audit confirmation and action flags
       const render = () => {
         react.begin();
         const tree = page({ params: { citySlug: "seattle" } });
-        return type === "neighborhood" ? renderNeighborhoodForm(tree) : tree;
+        return type === "neighborhood" || type === "era" ? renderNeighborhoodForm(tree) : tree;
       };
       render();
       await new Promise((resolve) => setImmediate(resolve));
@@ -182,6 +191,12 @@ test("civic client validates object-specific audit confirmation and action flags
         const placeholder = type === "artifact" ? "Title" : "Name";
         find(tree, (node) => node.type === "input" && node.props.placeholder === placeholder)
           .props.onChange({ target: { value: spec.title } });
+        if (type === "era") {
+          find(tree, (node) => node.type === "input" && node.props.placeholder === "Start Year")
+            .props.onChange({ target: { value: "2020", validity: { badInput: false } } });
+          find(tree, (node) => node.type === "input" && node.props.placeholder === "End Year")
+            .props.onChange({ target: { value: "-10", validity: { badInput: false } } });
+        }
         if (type === "artifact") {
           find(tree, (node) => node.type === "input" && node.props.placeholder === "Artifact Type")
             .props.onChange({ target: { value: "photo" } });
@@ -196,6 +211,10 @@ test("civic client validates object-specific audit confirmation and action flags
       await find(tree, (node) => node.type === "button" && node.props.children === `Create ${type[0].toUpperCase()}${type.slice(1)}`).props.onClick();
       assert.equal(calls.length, 1);
       assert.equal(calls[0][spec.field], spec.title);
+      if (type === "era") {
+        assert.equal(calls[0].start_year, 2020);
+        assert.equal(calls[0].end_year, -10);
+      }
       if (spec.extra) assert.ok(calls[0][spec.extra]);
       for (const key of ["city_id", "status", "is_published", "slug"]) assert.equal(key in calls[0], false);
       if (["event", "artifact", "moment"].includes(type)) {
@@ -240,6 +259,7 @@ for (const [type, spec] of Object.entries(pageSpecs)) {
       "next/navigation": { useRouter: () => ({ push() {} }) },
       "@/lib/supabase/client": { createBrowserClient: () => fakeReadClient(object) },
       "@/components/admin/protection/NeighborhoodsProtection": neighborhoodProtectionMock,
+      "@/components/admin/protection/ErasProtection": eraProtectionMock,
       "@/hooks/useCivicObjectMutation": {
         useCivicEdit: (objectType) => {
           assert.equal(objectType, type);
@@ -272,7 +292,7 @@ for (const [type, spec] of Object.entries(pageSpecs)) {
     const render = () => {
       react.begin();
       const tree = page({ params: { citySlug: "seattle", [`${type}Slug`]: "test" } });
-      if (type === "neighborhood") return renderNeighborhoodForm(tree);
+      if (type === "neighborhood" || type === "era") return renderNeighborhoodForm(tree);
       return type === "moment" && typeof tree.type === "function" ? tree.type(tree.props) : tree;
     };
     render();
@@ -287,6 +307,52 @@ for (const [type, spec] of Object.entries(pageSpecs)) {
     for (const key of ["city_id", "status", "is_published"]) assert.equal(key in saved[0], false);
   });
 }
+
+test("Era year input forwards browser badInput while retaining existing numeric conversion", async () => {
+  const react = fakeReact();
+  const updates = [];
+  const saves = [];
+  const protection = {
+    ErasProtectionBoundary: function Boundary() {},
+    useEraNavigation: () => () => true,
+    useEraProtection: () => ({
+      adapter: { update: (draft) => updates.push(draft), canStart: () => true },
+      initialize() {}, ready: true, saving: false, unconfirmed: false, abandoned: false,
+    }),
+  };
+  const page = load("app/[citySlug]/eras/create/page.tsx", {
+    react,
+    "next/navigation": { useRouter: () => ({ push() {} }) },
+    "@/lib/supabase/client": { createBrowserClient: () => fakeReadClient(null) },
+    "@/components/admin/protection/ErasProtection": protection,
+    "@/hooks/useCivicObjectMutation": {
+      useCivicCreate: () => ({
+        busy: false, unconfirmed: false, error: null,
+        create: async (data) => saves.push(data),
+      }),
+    },
+  }).default;
+  const render = () => {
+    react.begin();
+    return renderNeighborhoodForm(page({ params: { citySlug: "seattle" } }));
+  };
+  render();
+  await new Promise((resolve) => setImmediate(resolve));
+  let tree = render();
+  const start = () => find(tree, (node) => node.type === "input" && node.props.placeholder === "Start Year");
+  assert.equal(start().props.type, "number");
+  start().props.onChange({ target: { value: "", validity: { badInput: true } } });
+  assert.equal(updates.at(-1).startYearBadInput, true);
+  assert.equal(updates.at(-1).startYear, null);
+  tree = render();
+  await find(tree, (node) => node.type === "button" && node.props.children === "Create Era").props.onClick();
+  assert.equal(saves.at(-1).start_year, null);
+  start().props.onChange({ target: { value: "9999999999", validity: { badInput: false } } });
+  tree = render();
+  await find(tree, (node) => node.type === "button" && node.props.children === "Create Era").props.onClick();
+  assert.equal(saves.at(-1).start_year, 9999999999);
+  assert.equal(updates.at(-1).startYearBadInput, false);
+});
 
 test("Moment edit preserves hidden entity roles and Story links, and retries graph separately", async () => {
   const react = fakeReact();
