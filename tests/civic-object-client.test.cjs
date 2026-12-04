@@ -105,6 +105,39 @@ function renderNeighborhoodForm(tree) {
   return form.type(form.props);
 }
 
+function momentProtectionMock() {
+  const states = new Map();
+  const adapter = {
+    activate() {},
+    initialize(domain, value) { if (!states.has(domain)) states.set(domain, { status: "clean", value }); },
+    update(domain, value) { states.set(domain, { status: "dirty", value }); },
+    rebase(domain, baseline, value) { states.set(domain, { status: baseline === value ? "clean" : "dirty", value }); },
+    begin(domain) { states.set(domain, { status: "saving" }); },
+    confirmDraft(domain, value) { states.set(domain, { status: "saved", value, hasConfirmedWrite: true }); },
+    confirmLifecycle() {},
+    fail(domain, unconfirmed) { states.set(domain, { status: unconfirmed ? "unconfirmed" : "failed" }); },
+    setRetryPending() { states.set("typed", { status: "retry-pending" }); },
+    startTypedRetry() { states.set("typed", { status: "saving" }); },
+    markGraphVerificationRequired() { states.set("graph", { status: "unconfirmed" }); },
+    verifyGraph() { states.set("graph", { status: "saved", hasConfirmedWrite: true }); return "matched"; },
+    isInitialized: () => true,
+    canStart: () => true,
+    getDomain(domain) { return states.get(domain) || { status: "clean" }; },
+  };
+  return {
+    MomentsProtectionBoundary: ({ children }) => children,
+    MomentProtectionStatus: () => null,
+    useMomentNavigation: () => () => true,
+    useMomentProtection: () => ({
+      adapter, initialize: adapter.initialize, ready: true, saving: false,
+      unconfirmed: false, retryPending: false, abandoned: false,
+      partiallySaved: true, confirmed: [{ domainKey: "typed" }],
+      unresolved: [{ domainKey: "graph", state: { status: "unconfirmed" } }],
+      state: (domain) => adapter.getDomain(domain),
+    }),
+  };
+}
+
 test("civic client validates object-specific audit confirmation and action flags", () => {
   for (const type of types) {
     assert.equal(client.readCivicMutation({ result: { [`${type}Id`]: "id", auditId: "audit" } }, type), "id");
@@ -134,6 +167,7 @@ test("civic client validates object-specific audit confirmation and action flags
           eq() { return this; },
           async single() { return { data: table === "cities" ? { id: "city-id" } : object }; },
           async order() { return { data: [] }; },
+          range() { return this; },
           then(resolve) { return Promise.resolve({ data: [], error: null }).then(resolve); },
         };
       },
@@ -161,6 +195,8 @@ test("civic client validates object-specific audit confirmation and action flags
         "@/lib/protection/eventsAdapter": eventAdapter,
         "@/components/admin/protection/ArtifactsProtection": artifactProtectionMock,
         "@/lib/protection/artifactsAdapter": artifactAdapter,
+        "@/components/admin/protection/MomentsProtection": momentProtectionMock(),
+        "@/lib/protection/momentsAdapter": load("lib/protection/momentsAdapter.ts"),
         "@/hooks/useCivicObjectMutation": {
           useCivicCreate: (objectType) => {
             assert.equal(objectType, type);
@@ -185,7 +221,7 @@ test("civic client validates object-specific audit confirmation and action flags
         "@/lib/moments/relationshipClient": {
           loadMomentRelationships: async () => ({ entities: [], eras: [], places: [], neighborhoods: [], stories: [] }),
           createMomentRelationshipSaver: () => ({
-            hasPending: () => false, clearCompleted() {},
+            hasPending: () => false, observe: () => ({ pending: null, completed: null }), clearCompleted() {},
             save: async (id, _city, snapshot) => {
               linkCalls.push({ table: "moment_rpc", id, snapshot });
               return { changed: true, auditId: "audit-id" };
@@ -201,6 +237,10 @@ test("civic client validates object-specific audit confirmation and action flags
       const render = () => {
         react.begin();
         const tree = page({ params: { citySlug: "seattle" } });
+        if (type === "moment") {
+          const form = tree.type(tree.props);
+          return form.type(form.props);
+        }
         return ["neighborhood", "era", "event", "artifact"].includes(type) ? renderNeighborhoodForm(tree) : tree;
       };
       render();
@@ -284,6 +324,7 @@ for (const [type, spec] of Object.entries(pageSpecs)) {
     for (const name of ["EventBasicsForm", "EventDatesForm", "EventErasForm", "EventMetadataForm",
       "MomentBasicsForm", "MomentTimelineForm", "MomentSpatialForm", "Moment360Form", "RelationshipSelector",
       "CivicLifecycleControls"]) stubs[name] = function Stub() {};
+    const momentProtection = momentProtectionMock();
     const mocks = {
       react,
       "next/navigation": { useRouter: () => ({ push() {} }) },
@@ -294,6 +335,8 @@ for (const [type, spec] of Object.entries(pageSpecs)) {
       "@/lib/protection/eventsAdapter": eventAdapter,
       "@/components/admin/protection/ArtifactsProtection": artifactProtectionMock,
       "@/lib/protection/artifactsAdapter": artifactAdapter,
+      "@/components/admin/protection/MomentsProtection": momentProtection,
+      "@/lib/protection/momentsAdapter": load("lib/protection/momentsAdapter.ts"),
       "@/hooks/useCivicObjectMutation": {
         useCivicEdit: (objectType) => {
           assert.equal(objectType, type);
@@ -327,7 +370,10 @@ for (const [type, spec] of Object.entries(pageSpecs)) {
       react.begin();
       const tree = page({ params: { citySlug: "seattle", [`${type}Slug`]: "test" } });
       if (["neighborhood", "era", "event", "artifact"].includes(type)) return renderNeighborhoodForm(tree);
-      return type === "moment" && typeof tree.type === "function" ? tree.type(tree.props) : tree;
+      if (type !== "moment") return tree;
+      let rendered = tree;
+      while (rendered && typeof rendered.type === "function") rendered = rendered.type(rendered.props);
+      return rendered;
     };
     render();
     await new Promise((resolve) => setImmediate(resolve));
@@ -388,7 +434,7 @@ test("Era year input forwards browser badInput while retaining existing numeric 
   assert.equal(updates.at(-1).startYearBadInput, false);
 });
 
-test("Moment edit preserves hidden entity roles and Story links, and retries graph separately", async () => {
+test("Moment edit preserves hidden entity roles and verifies graph before allowing another replacement", async () => {
   const react = fakeReact();
   const submitted = [];
   let graphCalls = 0;
@@ -407,12 +453,29 @@ test("Moment edit preserves hidden entity roles and Story links, and retries gra
   for (const name of ["MomentBasicsForm", "MomentTimelineForm", "MomentSpatialForm", "Moment360Form",
     "RelationshipSelector", "CivicLifecycleControls"]) stubs[name] = function Stub() {};
   let completed = null;
+  let pending = false;
+  let typedAttempts = 0;
   const saver = {
     hasPending: () => false,
+    observe: () => ({
+      pending: pending ? {
+        operationId: "key", key: "key", fingerprint: "payload",
+        momentId: "moment-id", cityId: "city-id", uncertain: true,
+      } : null,
+      completed: completed ? {
+        operationId: "key", key: "key", fingerprint: "payload",
+        momentId: "moment-id", cityId: "city-id",
+      } : null,
+    }),
     clearCompleted: () => { completed = null; },
     async save(id, cityId, value) {
+      submitted.push({ id, cityId, value });
+      if (typedAttempts++ === 0) {
+        pending = true;
+        throw new Error("typed outcome unknown");
+      }
+      pending = false;
       if (!completed) {
-        submitted.push({ id, cityId, value });
         completed = { changed: true, auditId: "audit-id" };
       }
       return completed;
@@ -436,19 +499,33 @@ test("Moment edit preserves hidden entity roles and Story links, and retries gra
       relationships: [], events: [], entities: [], artifacts: [], stories: [],
     } }) },
     "@/hooks/useMomentState": { useMomentState: () => stateFields },
+    "@/components/admin/protection/MomentsProtection": momentProtectionMock(),
+    "@/lib/protection/momentsAdapter": load("lib/protection/momentsAdapter.ts"),
   };
   for (const [name, component] of Object.entries(stubs)) {
     const folder = name === "RelationshipSelector" ? "relationships" : name === "CivicLifecycleControls" ? "admin" : "moments";
     mocks[`@/components/${folder}/${name}`] = { __esModule: true, default: component };
   }
   const page = load("app/[citySlug]/moments/[momentSlug]/edit/page.tsx", mocks).default;
-  const render = () => { react.begin(); const tree = page({ params: { citySlug: "seattle", momentSlug: "moment" } }); return tree.type(tree.props); };
-  await find(render(), (node) => node.type === "button" && node.props.children === "Save Relationships").props.onClick();
+  const render = () => {
+    react.begin();
+    const boundary = page({ params: { citySlug: "seattle", momentSlug: "moment" } });
+    const route = boundary.type(boundary.props);
+    const form = route.type(route.props);
+    return form.type(form.props);
+  };
+  const firstRender = render();
+  await find(firstRender, (node) => node.type === "button" && node.props.children === "Save Relationships").props.onClick();
+  const retryRender = render();
+  const retryButton = find(retryRender, (node) => node.type === "button" && node.props.children === "Retry Typed Relationships");
+  assert.equal(retryButton.props.disabled, false);
+  await retryButton.props.onClick();
   const afterFailure = render();
   assert.ok(find(afterFailure, (node) => node.type === "p" && String(node.props.children).includes("Audit ID: audit-id")));
-  await find(afterFailure, (node) => node.type === "button" && node.props.children === "Save Relationships").props.onClick();
-  assert.equal(submitted.length, 1);
-  assert.equal(graphCalls, 2);
+  await find(afterFailure, (node) => node.type === "button" && node.props.children === "Verify Graph").props.onClick();
+  assert.equal(submitted.length, 2);
+  assert.deepEqual(submitted[0].value, submitted[1].value);
+  assert.equal(graphCalls, 1);
   assert.deepEqual(submitted[0].value, {
     entities: momentSnapshot.entities, stories: momentSnapshot.stories,
     eras: [{ id: "new-era" }], places: [{ id: "new-place" }], neighborhoods: [{ id: "new-neighborhood" }],

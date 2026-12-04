@@ -10,6 +10,23 @@ type MomentSaveResult = {
   removedCount: number;
 };
 
+export type MomentRelationshipObservation = Readonly<{
+  pending: Readonly<{
+    momentId: string;
+    cityId: string;
+    key: string;
+    fingerprint: string;
+    uncertain: boolean;
+  }> | null;
+  completed: Readonly<{
+    momentId: string;
+    cityId: string;
+    operationId: string;
+    key: string;
+    fingerprint: string;
+  }> | null;
+}>;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -27,9 +44,26 @@ export async function loadMomentRelationships(momentId: string, expectedCityId: 
 
 export function createMomentRelationshipSaver() {
   let pending: { momentId: string; cityId: string; snapshot: MomentRelationshipSnapshot; key: string; fingerprint: string; uncertain: boolean } | null = null;
-  let completed: { fingerprint: string; result: MomentSaveResult } | null = null;
+  let completed: { key: string; fingerprint: string; result: MomentSaveResult } | null = null;
   return {
     hasPending: () => pending !== null,
+    observe: (): MomentRelationshipObservation => Object.freeze({
+      pending: pending ? Object.freeze({
+        momentId: pending.momentId,
+        cityId: pending.cityId,
+        operationId: pending.key,
+        key: pending.key,
+        fingerprint: pending.fingerprint,
+        uncertain: pending.uncertain,
+      }) : null,
+      completed: completed ? Object.freeze({
+        momentId: completed.result.sourceId,
+        cityId: completed.result.cityId,
+        operationId: completed.key,
+        key: completed.key,
+        fingerprint: completed.fingerprint,
+      }) : null,
+    }),
     clearCompleted: () => { completed = null; },
     async save(momentId: string, cityId: string, snapshot: MomentRelationshipSnapshot): Promise<MomentSaveResult> {
       const validated = parseMomentSnapshot(snapshot);
@@ -64,7 +98,7 @@ export function createMomentRelationshipSaver() {
           addedCount: result.addedCount, removedCount: result.removedCount,
         };
         pending = null;
-        completed = { fingerprint, result: confirmation };
+        completed = { key: request.key, fingerprint, result: confirmation };
         return confirmation;
       } catch (error) {
         if (error instanceof CivicRequestError && !error.unconfirmed) {

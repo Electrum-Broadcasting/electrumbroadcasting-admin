@@ -16,6 +16,7 @@ type MutationObserver = {
 };
 
 type SaveObserver = MutationObserver & {
+  onRecordCreated?: (id: string) => void;
   navigate: (destination: string) => void;
 };
 
@@ -41,6 +42,7 @@ export function useCivicCreate(type: CivicType, citySlug: string, listPath: stri
         id = readCivicMutation(body, type);
         setCreatedId(id);
       }
+      observer?.onRecordCreated?.(id);
       if (saveLinks) await saveLinks(id);
       if (!observer) {
         router.push(destination ?? `/${citySlug}/${listPath}`);

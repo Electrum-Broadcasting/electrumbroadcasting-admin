@@ -5,6 +5,8 @@ interface Moment360FormProps {
   setThumbnail360Url: (url: string) => void;
   inline360Urls: string[];
   setInline360Urls: (urls: string[]) => void;
+  inline360Input: string;
+  setInline360Input: (value: string) => void;
 }
 
 export default function Moment360Form({
@@ -12,6 +14,8 @@ export default function Moment360Form({
   setThumbnail360Url,
   inline360Urls,
   setInline360Urls,
+  inline360Input,
+  setInline360Input,
 }: Moment360FormProps) {
   function addInline360(url: string) {
     setInline360Urls([...inline360Urls, url]);
@@ -55,11 +59,15 @@ export default function Moment360Form({
         <input
           className="border p-2 w-full mt-2"
           placeholder="Add 360° URL"
+          value={inline360Input}
+          onChange={(event) => setInline360Input(event.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
-              const input = e.target as HTMLInputElement;
-              addInline360(input.value);
-              input.value = "";
+              e.preventDefault();
+              if (!inline360Input) return;
+              const value = inline360Input;
+              setInline360Input("");
+              addInline360(value);
             }
           }}
         />

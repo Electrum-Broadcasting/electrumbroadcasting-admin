@@ -20,6 +20,7 @@ export function useMomentState(initialData: any) {
 
   // Timeline
   const [momentTime, setMomentTime] = useState(moment.moment_time || "");
+  const [momentTimeBadInput, setMomentTimeBadInput] = useState(false);
 
   // Spatial
   const [selectedPlaces, setSelectedPlaces] = useState<string[]>(
@@ -42,6 +43,7 @@ export function useMomentState(initialData: any) {
   const [inline360Urls, setInline360Urls] = useState<string[]>(
     moment.inline_360_urls || []
   );
+  const [inline360Input, setInline360Input] = useState("");
 
   // Publish
   const [isPublished, setIsPublished] = useState(!!moment.is_published);
@@ -63,6 +65,8 @@ export function useMomentState(initialData: any) {
     // Timeline
     momentTime,
     setMomentTime,
+    momentTimeBadInput,
+    setMomentTimeBadInput,
 
     // Spatial
     selectedPlaces,
@@ -79,6 +83,8 @@ export function useMomentState(initialData: any) {
     setThumbnail360Url,
     inline360Urls,
     setInline360Urls,
+    inline360Input,
+    setInline360Input,
 
     // Publish
     isPublished,

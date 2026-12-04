@@ -1,18 +1,6 @@
 "use client";
 
-function toLocalInputFormat(ts: string | null): string {
-  if (!ts) return "";
-
-  // Convert any ISO timestamp into a valid datetime-local string
-  const d = new Date(ts);
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  const hh = String(d.getHours()).padStart(2, "0");
-  const min = String(d.getMinutes()).padStart(2, "0");
-
-  return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
-}
+import { momentTimeInputValue } from "@/lib/protection/momentsAdapter";
 
 export default function MomentTimelineForm({
   momentTime,
@@ -23,7 +11,7 @@ export default function MomentTimelineForm({
   relationshipsDisabled = false,
 }: {
   momentTime: string | null;
-  setMomentTime: (value: string) => void;
+  setMomentTime: (value: string, badInput?: boolean) => void;
   eras?: { id: string; name: string }[];
   selectedEras: string[];
   setSelectedEras: (value: string[]) => void;
@@ -38,8 +26,10 @@ export default function MomentTimelineForm({
         <input
           type="datetime-local"
           className="border p-2 w-full"
-          value={toLocalInputFormat(momentTime)}
-          onChange={(e) => setMomentTime(e.target.value)}
+          value={momentTimeInputValue(momentTime)}
+          onChange={(e) => {
+            setMomentTime(e.target.value, e.target.validity.badInput);
+          }}
         />
       </div>
 

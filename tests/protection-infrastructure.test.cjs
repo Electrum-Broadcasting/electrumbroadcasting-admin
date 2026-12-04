@@ -94,6 +94,39 @@ test("unconfirmed and retry-pending transitions require preserved retry context"
   assert.throws(() => state.transitionProtectionState(current, { type: "unknown" }), /Cannot mark/);
 });
 
+test("coordinator retains retry identity through repeated uncertain retries", () => {
+  const coordinator = fixture();
+  coordinator.registerDomain("places/create", "relationships");
+  const transition = (event) => coordinator.transitionDomain("places/create", "relationships", event);
+  const context = { key: "key-1", fingerprint: "payload-1" };
+  transition({ type: "begin" });
+  transition({ type: "unknown" });
+  transition({ type: "retry-pending", retryContext: context });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    transition({ type: "retry-started" });
+    assert.throws(() => transition({ type: "fail" }), /earlier outcome is unconfirmed/);
+    transition({ type: "unknown" });
+    assert.deepEqual(coordinator.getSnapshot().domains[0].state.retryContext, context);
+    assert.throws(() => transition({
+      type: "retry-pending", retryContext: { ...context, fingerprint: "changed" },
+    }), /Cannot replace/);
+    transition({ type: "retry-pending", retryContext: context });
+  }
+  transition({ type: "retry-started" });
+  transition({ type: "confirm" });
+  assert.equal(coordinator.getSnapshot().domains[0].state.status, "saved");
+  assert.equal(coordinator.getSnapshot().domains[0].state.retryContext, undefined);
+
+  transition({ type: "begin" });
+  transition({ type: "unknown" });
+  transition({ type: "retry-pending", retryContext: context });
+  transition({ type: "retry-started" });
+  transition({ type: "unknown" });
+  transition({ type: "reconcile", committed: false, dirtyAfterReconcile: true });
+  assert.equal(coordinator.getSnapshot().domains[0].state.status, "dirty");
+  assert.equal(coordinator.getSnapshot().domains[0].state.retryContext, undefined);
+});
+
 test("abandoned state is terminal and clean states cannot contain dirty input", () => {
   const abandoned = state.transitionProtectionState(
     { ...clean(), status: "dirty", dirty: true },

@@ -70,6 +70,9 @@ export function transitionProtectionState(
 
     case "fail":
       if (current.status === "saving" || current.status === "clean" || current.status === "dirty") {
+        if (current.retryContext) {
+          throw new Error("Cannot fail a retry while an earlier outcome is unconfirmed.");
+        }
         return {
           ...current,
           status: "failed",
@@ -90,6 +93,11 @@ export function transitionProtectionState(
         throw new Error(`Cannot set retry pending while state is ${current.status}.`);
       }
       assertRetryContext(event.retryContext);
+      if (current.retryContext &&
+          (current.retryContext.key !== event.retryContext.key ||
+            current.retryContext.fingerprint !== event.retryContext.fingerprint)) {
+        throw new Error("Cannot replace the context of an unconfirmed retry.");
+      }
       return {
         ...current,
         status: "retry-pending",
@@ -147,8 +155,9 @@ export function validateProtectionDomainState(state: ProtectionDomainState) {
   if (state.status === "retry-pending" && !state.retryContext) {
     throw new Error("Retry-pending state requires retry context.");
   }
-  if (state.status !== "retry-pending" && state.status !== "saving" && state.retryContext) {
-    throw new Error("Retry context is only valid while retry is pending or in flight.");
+  if (state.status !== "retry-pending" && state.status !== "saving" &&
+      state.status !== "unconfirmed" && state.retryContext) {
+    throw new Error("Retry context is only valid while retry is unconfirmed, pending or in flight.");
   }
   if ((state.status === "clean" || state.status === "saved" || state.status === "abandoned") && state.dirty) {
     throw new Error(`${state.status} state cannot be dirty.`);
