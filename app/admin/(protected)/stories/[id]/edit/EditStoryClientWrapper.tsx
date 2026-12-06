@@ -1,8 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { saveStory } from "@/lib/stories/saveStory";
+import {
+  StoriesProtectionBoundary,
+  StoryProtectionStatus,
+  useStoriesNavigation,
+  useStoryProtection,
+} from "@/components/admin/protection/StoriesProtection";
+import {
+  STORY_ADMIN_EDIT_CONFIG,
+  storyDraftKey,
+} from "@/lib/protection/storiesAdapter";
 
 import StoryBasicsForm from "@/components/stories/StoryBasicsForm";
 import StoryHeroImageForm from "@/components/stories/StoryHeroImageForm";
@@ -43,7 +53,23 @@ export default function EditStoryClientWrapper({
   story,
   citySlug,
 }: EditStoryClientWrapperProps) {
+  return (
+    <StoriesProtectionBoundary>
+      <ProtectedEditStoryForm story={story} citySlug={citySlug} />
+    </StoriesProtectionBoundary>
+  );
+}
+
+function ProtectedEditStoryForm({
+  story,
+  citySlug,
+}: EditStoryClientWrapperProps) {
   const router = useRouter();
+  const navigate = useStoriesNavigation();
+  const protection = useStoryProtection(
+    `stories:admin-edit:${story.id}`,
+    STORY_ADMIN_EDIT_CONFIG,
+  );
 
   // Basics
   const [title, setTitle] = useState(story.title);
@@ -79,7 +105,84 @@ const [inline360Urls] = useState(story.inline_360_urls ?? []);
   // Publish
   const [isPublished, setIsPublished] = useState(story.is_published);
 
+  const storyRowDraft = storyDraftKey({
+    title,
+    slug,
+    summary,
+    body,
+    category,
+    tags,
+    heroImageUrl,
+    hero360Url,
+    thumbnail360Url,
+    neighborhood360Url,
+    inline360Urls,
+    year,
+    dateRange,
+    neighborhood,
+    sponsor360Url,
+    sponsorFlatUrl,
+    sponsorName,
+    sponsorLink,
+    sponsorAltText,
+    isPublished,
+  });
+  const { initialize, ready, update } = protection;
+
+  const initialStoryRowDraft = storyDraftKey({
+    title: story.title,
+    slug: story.slug,
+    summary: story.summary,
+    body: story.body,
+    category: story.category,
+    tags: story.tags.join(", "),
+    heroImageUrl: story.hero_image_url,
+    hero360Url: story.hero_360_url,
+    thumbnail360Url: story.thumbnail_360_url,
+    neighborhood360Url: story.neighborhood_360_url,
+    inline360Urls: story.inline_360_urls ?? [],
+    year: story.year,
+    dateRange: story.date_range,
+    neighborhood: story.neighborhood,
+    sponsor360Url: story.sponsor_360_url,
+    sponsorFlatUrl: story.sponsor_flat_url,
+    sponsorName: story.sponsor_name,
+    sponsorLink: story.sponsor_link,
+    sponsorAltText: story.sponsor_alt_text,
+    isPublished: story.is_published,
+  });
+
+  useEffect(() => {
+    initialize({ "story-row": initialStoryRowDraft });
+  }, [initialStoryRowDraft, initialize]);
+
+  useEffect(() => {
+    if (!ready) return;
+    update("story-row", storyRowDraft);
+  }, [ready, storyRowDraft, update]);
+
+  function report360Upload(
+    filename: "hero360" | "thumbnail360" | "neighborhood360",
+    state: "saving" | "saved" | "failed" | "unconfirmed",
+    url?: string,
+  ) {
+    const domainByFilename = {
+      hero360: "media-upload-hero-360",
+      thumbnail360: "media-upload-thumbnail-360",
+      neighborhood360: "media-upload-neighborhood-360",
+    } as const;
+    return protection.uploadState(domainByFilename[filename], state, url);
+  }
+
   async function handleSave() {
+    if (!protection.ready || !protection.adapter.canStartSave()) return;
+    const submittedRow = storyRowDraft;
+    const submittedReferences = {
+      "media-upload-hero-image": heroImageUrl,
+      "media-upload-hero-360": hero360Url,
+      "media-upload-thumbnail-360": thumbnail360Url,
+      "media-upload-neighborhood-360": neighborhood360Url,
+    } as const;
     await saveStory({
       storyId: story.id,
       citySlug: citySlug,
@@ -112,11 +215,32 @@ const [inline360Urls] = useState(story.inline_360_urls ?? []);
       isPublished,
 
       existingRelationships: [],
+      protection: {
+        onSaveStart: () => protection.adapter.begin("story-row"),
+        onSaveOutcome: (outcome) => {
+          if (outcome.status === "saved") {
+            protection.adapter.confirmDraft("story-row", submittedRow);
+            for (const [domain, url] of Object.entries(submittedReferences) as [
+              keyof typeof submittedReferences,
+              string,
+            ][]) {
+              protection.confirmUploadReference(domain, url);
+            }
+            return;
+          }
+          protection.adapter.failDraft(
+            "story-row",
+            outcome.status === "unconfirmed",
+          );
+        },
+        beforeRedirect: () => navigate("save-redirect"),
+      },
     });
   }
 
   return (
     <div className="space-y-6">
+      <StoryProtectionStatus />
       <StoryBasicsForm
         title={title}
         setTitle={setTitle}
@@ -137,6 +261,9 @@ const [inline360Urls] = useState(story.inline_360_urls ?? []);
         setHeroImageUrl={setHeroImageUrl}
         citySlug={citySlug}
         slug={slug}
+        onUploadStateChange={(state, url) =>
+          protection.uploadState("media-upload-hero-image", state, url)
+        }
       />
 
       <Story360Form
@@ -148,6 +275,7 @@ const [inline360Urls] = useState(story.inline_360_urls ?? []);
   setNeighborhood360Url={setNeighborhood360Url}
   citySlug={citySlug}
   slug={slug}
+  onUploadStateChange={report360Upload}
 />
 
       <StoryEventsForm events={[]} />
@@ -181,6 +309,7 @@ const [inline360Urls] = useState(story.inline_360_urls ?? []);
 
 <button
   onClick={handleSave}
+  disabled={!protection.ready || !protection.adapter.canStartSave()}
   className="px-4 py-2 bg-blue-600 text-white rounded"
 >
   Save Story

@@ -1,6 +1,16 @@
 "use client";
 
 import { createBrowserClient } from "@/lib/supabase/client";
+import { isAmbiguousStoryOutcome } from "@/lib/protection/storiesAdapter";
+
+type StoryProtectionCallbacks = {
+  onSaveStart: () => void;
+  onSaveOutcome: (outcome: {
+    status: "saved" | "failed" | "unconfirmed";
+    error?: unknown;
+  }) => void;
+  beforeRedirect: (href: string) => boolean;
+};
 
 export async function saveStory({
   storyId,
@@ -41,6 +51,7 @@ export async function saveStory({
 
   // Unified relationships
   existingRelationships,
+  protection,
 }: {
   storyId: string;
   citySlug: string;
@@ -66,11 +77,12 @@ export async function saveStory({
   sponsorAltText: string;
   isPublished: boolean;
   existingRelationships: any;
+  protection?: StoryProtectionCallbacks;
 }) {
   const supabase = createBrowserClient();
 
   // Update story
-  const { error } = await supabase
+  const update = supabase
     .from("civic_stories")
     .update({
       title,
@@ -99,14 +111,44 @@ export async function saveStory({
     })
     .eq("id", storyId);
 
-  if (error) {
-    console.error(error);
+  if (!protection) {
+    const { error } = await update;
+
+    if (error) {
+      console.error(error);
+      alert("Failed to save story");
+      return;
+    }
+
+    router.push(`/${citySlug}/stories`);
+    return;
+  }
+
+  protection.onSaveStart();
+  const request = update.select("id").single();
+  let response: Awaited<typeof request>;
+  try {
+    response = await request;
+  } catch (error) {
+    protection.onSaveOutcome({ status: "unconfirmed", error });
+    console.error("Story save outcome is unknown:", error);
+    alert("The Story save result is unknown. Verify it before saving again.");
+    return;
+  }
+
+  const { data, error } = response;
+  if (error || !data) {
+    protection.onSaveOutcome({
+      status: !error || isAmbiguousStoryOutcome(error) ? "unconfirmed" : "failed",
+      error,
+    });
+    if (error) console.error("Story save failed:", error);
     alert("Failed to save story");
     return;
   }
 
-  // Unified relationships
-  // (RelationshipSelector already handles insert/delete)
+  protection.onSaveOutcome({ status: "saved" });
 
-  router.push(`/${citySlug}/stories`);
+  const href = `/${citySlug}/stories`;
+  if (protection.beforeRedirect(href)) router.push(href);
 }

@@ -9,6 +9,11 @@ interface Story360FormProps {
   setNeighborhood360Url: (url: string) => void;
   citySlug: string;
   slug: string;
+  onUploadStateChange?: (
+    filename: "hero360" | "thumbnail360" | "neighborhood360",
+    state: "saving" | "saved" | "failed" | "unconfirmed",
+    url?: string,
+  ) => boolean | void;
 }
 
 export default function Story360Form({
@@ -20,11 +25,12 @@ export default function Story360Form({
   setNeighborhood360Url,
   citySlug,
   slug,
+  onUploadStateChange,
 }: Story360FormProps) {
   async function uploadSingle360(
     e: React.ChangeEvent<HTMLInputElement>,
     setter: (url: string) => void,
-    filename: string
+    filename: "hero360" | "thumbnail360" | "neighborhood360"
   ) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -35,19 +41,70 @@ export default function Story360Form({
     formData.append("slug", slug);
     formData.append("filename", filename);
 
-    const res = await fetch("/api/upload/story-360", {
-      method: "POST",
-      body: formData,
-    });
+    if (!onUploadStateChange) {
+      const response = await fetch("/api/upload/story-360", {
+        method: "POST",
+        body: formData,
+      });
+      const { url, error } = await response.json();
+      if (error) {
+        console.error(error);
+        alert("Error uploading 360° image.");
+        return;
+      }
+      setter(url);
+      return;
+    }
 
-    const { url, error } = await res.json();
-    if (error) {
-      console.error(error);
+    if (onUploadStateChange?.(filename, "saving") === false) return;
+    let response: Response;
+    try {
+      response = await fetch("/api/upload/story-360", {
+        method: "POST",
+        body: formData,
+      });
+    } catch (error) {
+      console.error("Story 360 upload outcome is unknown:", error);
+      onUploadStateChange?.(filename, "unconfirmed");
+      alert("The upload result is unknown. Verify it before uploading again.");
+      return;
+    }
+
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      console.error("Story 360 upload response could not be verified:", error);
+      onUploadStateChange?.(filename, "unconfirmed");
+      alert("The upload result is unknown. Verify it before uploading again.");
+      return;
+    }
+
+    if (typeof payload !== "object" || payload === null) {
+      onUploadStateChange?.(filename, "unconfirmed");
+      alert("The upload result is unknown. Verify it before uploading again.");
+      return;
+    }
+    const error = "error" in payload ? payload.error : undefined;
+    const url = "url" in payload ? payload.url : undefined;
+    if (!response.ok || error) {
+      console.error(error ?? `Story 360 upload failed (${response.status}).`);
+      onUploadStateChange?.(
+        filename,
+        response.status >= 500 ? "unconfirmed" : "failed",
+      );
       alert("Error uploading 360° image.");
       return;
     }
 
+    if (typeof url !== "string" || !url) {
+      onUploadStateChange?.(filename, "unconfirmed");
+      alert("The upload result is unknown. Verify it before uploading again.");
+      return;
+    }
+
     setter(url);
+    onUploadStateChange?.(filename, "saved", url);
   }
 
   return (

@@ -5,6 +5,10 @@ interface StoryHeroImageFormProps {
   setHeroImageUrl: (url: string) => void;
   citySlug: string;
   slug: string;
+  onUploadStateChange?: (
+    state: "saving" | "saved" | "failed" | "unconfirmed",
+    url?: string,
+  ) => boolean | void;
 }
 
 export default function StoryHeroImageForm({
@@ -12,6 +16,7 @@ export default function StoryHeroImageForm({
   setHeroImageUrl,
   citySlug,
   slug,
+  onUploadStateChange,
 }: StoryHeroImageFormProps) {
   async function uploadHeroImage(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -22,19 +27,69 @@ export default function StoryHeroImageForm({
     formData.append("citySlug", citySlug);
     formData.append("slug", slug);
 
-    const res = await fetch("/api/upload/story-image", {
-      method: "POST",
-      body: formData,
-    });
+    if (!onUploadStateChange) {
+      const response = await fetch("/api/upload/story-image", {
+        method: "POST",
+        body: formData,
+      });
+      const { url, error } = await response.json();
+      if (error) {
+        console.error(error);
+        alert("Error uploading hero image.");
+        return;
+      }
+      setHeroImageUrl(url);
+      return;
+    }
 
-    const { url, error } = await res.json();
-    if (error) {
-      console.error(error);
+    if (onUploadStateChange?.("saving") === false) return;
+    let response: Response;
+    try {
+      response = await fetch("/api/upload/story-image", {
+        method: "POST",
+        body: formData,
+      });
+    } catch (error) {
+      console.error("Story hero upload outcome is unknown:", error);
+      onUploadStateChange?.("unconfirmed");
+      alert("The upload result is unknown. Verify it before uploading again.");
+      return;
+    }
+
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      console.error("Story hero upload response could not be verified:", error);
+      onUploadStateChange?.("unconfirmed");
+      alert("The upload result is unknown. Verify it before uploading again.");
+      return;
+    }
+
+    if (typeof payload !== "object" || payload === null) {
+      onUploadStateChange?.("unconfirmed");
+      alert("The upload result is unknown. Verify it before uploading again.");
+      return;
+    }
+    const error = "error" in payload ? payload.error : undefined;
+    const url = "url" in payload ? payload.url : undefined;
+    if (!response.ok || error) {
+      console.error(error ?? `Story hero upload failed (${response.status}).`);
+      onUploadStateChange?.(
+        response.status >= 500 ? "unconfirmed" : "failed",
+      );
       alert("Error uploading hero image.");
       return;
     }
 
+    if (typeof url !== "string" || !url) {
+      onUploadStateChange?.("unconfirmed");
+      alert("The upload result is unknown. Verify it before uploading again.");
+      return;
+    }
+
     setHeroImageUrl(url);
+    onUploadStateChange?.("saved", url);
   }
 
   return (

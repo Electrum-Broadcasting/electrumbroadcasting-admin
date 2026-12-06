@@ -24,6 +24,19 @@ Leaving and re-entering cannot recover that in-memory settlement state; this
 remains an architectural decision and prevents full Theme Protection
 acceptance.
 
+## THEME-LOAD-001 — Platform Settings Initial Load Failure
+
+**Observed:** Opening `/admin/platform/settings` first displayed “Failed to
+fetch system settings.” The user could subsequently navigate manually to
+Brand & Theme Defaults.
+
+**Classification:** Pre-existing or independently caused settings-load failure.
+It is not established as a Theme Protection regression and is tracked
+separately from the Theme Protection assessment.
+
+**Impact:** Global Theme validation is incomplete until the settings surface
+loads normally and the behavior is characterized.
+
 ## Implemented Coverage
 
 ### Source and load baselines

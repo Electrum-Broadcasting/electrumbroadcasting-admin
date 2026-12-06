@@ -1,8 +1,24 @@
-        "use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@/lib/supabase/client";
+import {
+  StoriesProtectionBoundary,
+  StoryProtectionStatus,
+  useStoriesNavigation,
+  useStoryProtection,
+} from "@/components/admin/protection/StoriesProtection";
+import {
+  isAmbiguousStoryOutcome,
+  storyDraftKey,
+  storyRelationshipsKey,
+  type StoryUploadDomain,
+} from "@/lib/protection/storiesAdapter";
+import {
+  loadStoryRelationships,
+  replaceStoryRelationships,
+} from "@/lib/protection/storyRelationships";
 
 import StoryBasicsForm from "@/components/stories/StoryBasicsForm";
 import StoryMetadataForm from "@/components/stories/StoryMetadataForm";
@@ -11,21 +27,41 @@ import StorySponsorForm from "@/components/stories/StorySponsorForm";
 import StoryPublishForm from "@/components/stories/StoryPublishForm";
 import RelationshipSelector from "@/components/relationships/RelationshipSelector";
 
-import { replaceUnifiedRelationships, loadUnifiedRelationships } from "@/lib/joinTables";
-
 export default function EditStoryPage({
+  params,
+}: {
+  params: { citySlug: string; storySlug: string };
+}) {
+  return (
+    <StoriesProtectionBoundary>
+      <EditStoryForm params={params} />
+    </StoriesProtectionBoundary>
+  );
+}
+
+function EditStoryForm({
   params,
 }: {
   params: { citySlug: string; storySlug: string };
 }) {
   const { citySlug, storySlug } = params;
   const router = useRouter();
+  const navigate = useStoriesNavigation();
+  const protection = useStoryProtection(
+    `stories:${citySlug}:edit:${storySlug}`,
+  );
 
-  const supabase = createBrowserClient();
+  const [supabase] = useState(createBrowserClient);
 
   const [loading, setLoading] = useState(true);
   const [cityId, setCityId] = useState<string | null>(null);
   const [storyId, setStoryId] = useState<string | null>(null);
+  const [relationshipLoadError, setRelationshipLoadError] = useState<string | null>(null);
+  const [baselineReady, setBaselineReady] = useState(false);
+  const [storyRowBaseline, setStoryRowBaseline] = useState<string | null>(null);
+  const [relationshipBaseline, setRelationshipBaseline] = useState<string | null>(null);
+  const [operationBusy, setOperationBusy] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Basics
   const [title, setTitle] = useState("");
@@ -63,6 +99,57 @@ export default function EditStoryPage({
   const [artifacts, setArtifacts] = useState<any[]>([]);
   const [stories, setStories] = useState<any[]>([]);
   const [selectedRelationships, setSelectedRelationships] = useState<any[]>([]);
+
+  const storyRowDraft = storyDraftKey({
+    title,
+    slug,
+    summary,
+    body,
+    category,
+    tags,
+    year,
+    dateRange,
+    neighborhood,
+    hero360Url,
+    thumbnail360Url,
+    neighborhood360Url,
+    sponsor360Url,
+    sponsorFlatUrl,
+    sponsorName,
+    sponsorLink,
+    sponsorAltText,
+    isPublished,
+    isFrozen,
+  });
+  const relationshipDraft = storyRelationshipsKey(selectedRelationships);
+  const { initialize, ready, update } = protection;
+
+  useEffect(() => {
+    if (
+      !baselineReady ||
+      ready ||
+      storyRowBaseline === null ||
+      relationshipBaseline === null
+    ) {
+      return;
+    }
+    initialize({
+      "story-row": storyRowBaseline,
+      relationships: relationshipBaseline,
+    });
+  }, [
+    baselineReady,
+    initialize,
+    relationshipBaseline,
+    ready,
+    storyRowBaseline,
+  ]);
+
+  useEffect(() => {
+    if (!ready) return;
+    update("story-row", storyRowDraft);
+    update("relationships", relationshipDraft);
+  }, [ready, relationshipDraft, storyRowDraft, update]);
 
   useEffect(() => {
     async function load() {
@@ -118,6 +205,29 @@ export default function EditStoryPage({
 
       setIsPublished(story.is_published || false);
       setIsFrozen(story.is_frozen || false);
+      setStoryRowBaseline(
+        storyDraftKey({
+          title: story.title,
+          slug: story.slug,
+          summary: story.summary || "",
+          body: story.body || "",
+          category: story.category || "",
+          tags: (story.tags || []).join(", "),
+          year: story.year || null,
+          dateRange: story.date_range || "",
+          neighborhood: story.neighborhood || "",
+          hero360Url: story.hero_360_url || "",
+          thumbnail360Url: story.thumbnail_360_url || "",
+          neighborhood360Url: story.neighborhood_360_url || "",
+          sponsor360Url: story.sponsor_360_url || "",
+          sponsorFlatUrl: story.sponsor_flat_url || "",
+          sponsorName: story.sponsor_name || "",
+          sponsorLink: story.sponsor_link || "",
+          sponsorAltText: story.sponsor_alt_text || "",
+          isPublished: story.is_published || false,
+          isFrozen: story.is_frozen || false,
+        }),
+      );
 
       // Neighborhood dropdown
       const { data: neighborhoodList } = await supabase
@@ -161,23 +271,74 @@ export default function EditStoryPage({
 
       setStories(storyList || []);
 
-      // Load unified relationships
-      const unified = await loadUnifiedRelationships(supabase, "story", story.id);
-      setSelectedRelationships(unified);
+      try {
+        const unified = await loadStoryRelationships(supabase, story.id);
+        setSelectedRelationships(unified);
+        setRelationshipBaseline(storyRelationshipsKey(unified));
+        setRelationshipLoadError(null);
+        setBaselineReady(true);
+      } catch (error) {
+        console.error("Unable to load the complete Story relationship set:", error);
+        setRelationshipLoadError(
+          "Story relationships could not be loaded completely. Saving is disabled until the relationship set can be verified.",
+        );
+      }
 
       setLoading(false);
     }
 
     load();
-  }, [citySlug, storySlug]);
+  }, [citySlug, storySlug, supabase]);
 
-  if (loading) return <div className="p-6">Loading…</div>;
-  if (!storyId) return <div className="p-6">Story not found</div>;
+  async function retryRelationshipLoad() {
+    if (!storyId) return;
+    setRelationshipLoadError(null);
+    try {
+      const relationships = await loadStoryRelationships(supabase, storyId);
+      setSelectedRelationships(relationships);
+      setRelationshipBaseline(storyRelationshipsKey(relationships));
+      setBaselineReady(true);
+    } catch (error) {
+      console.error("Unable to load the complete Story relationship set:", error);
+      setRelationshipLoadError(
+        "Story relationships are still unavailable. No clean baseline was established.",
+      );
+    }
+  }
+
+  function report360Upload(
+    filename: "hero360" | "thumbnail360" | "neighborhood360",
+    state: "saving" | "saved" | "failed" | "unconfirmed",
+    url?: string,
+  ) {
+    const domainByFilename: Record<
+      typeof filename,
+      StoryUploadDomain
+    > = {
+      hero360: "media-upload-hero-360",
+      thumbnail360: "media-upload-thumbnail-360",
+      neighborhood360: "media-upload-neighborhood-360",
+    };
+    return protection.uploadState(domainByFilename[filename], state, url);
+  }
 
   async function handleSave() {
-    const { error } = await supabase
-      .from("civic_stories")
-      .update({
+    if (
+      !storyId ||
+      !protection.ready ||
+      !protection.adapter.canStartSave()
+    ) {
+      return;
+    }
+    setOperationBusy(true);
+    setSaveError(null);
+    const submittedRow = storyRowDraft;
+    const submittedSlug = slug;
+    const submittedRelationships = selectedRelationships.map(
+      ({ to_type, to_id }) => ({ to_type, to_id }),
+    );
+    const submittedRelationshipKey = storyRelationshipsKey(submittedRelationships);
+    const rowData = {
         title,
         slug,
         summary,
@@ -200,29 +361,93 @@ export default function EditStoryPage({
 
         is_published: isPublished,
         is_frozen: isFrozen,
-      })
-      .eq("id", storyId);
+      };
 
-    if (error) {
-      console.error(error);
-      alert("Failed to save story");
+    protection.adapter.begin("story-row");
+    try {
+      const { data: updatedStory, error } = await supabase
+        .from("civic_stories")
+        .update(rowData)
+        .eq("id", storyId)
+        .select("id")
+        .single();
+
+      if (error || !updatedStory) {
+        if (error) console.error("Story update failed:", error);
+        protection.adapter.failDraft(
+          "story-row",
+          !error || isAmbiguousStoryOutcome(error),
+        );
+        setSaveError(
+          error?.message ?? "Story save outcome is unknown. Verify the Story before retrying.",
+        );
+        return;
+      }
+
+      protection.adapter.confirmDraft("story-row", submittedRow);
+    } catch (error) {
+      console.error("Story update outcome is unknown:", error);
+      protection.adapter.failDraft("story-row", true);
+      setSaveError("Story save outcome is unknown. Verify the Story before retrying.");
       return;
+    } finally {
+      setOperationBusy(false);
     }
 
-    await replaceUnifiedRelationships(
-      supabase,
-      "story",
-      storyId,
-      selectedRelationships
-    );
+    const storyUrlReferences = {
+      "media-upload-hero-360": hero360Url,
+      "media-upload-thumbnail-360": thumbnail360Url,
+      "media-upload-neighborhood-360": neighborhood360Url,
+    } as const;
+    for (const [domain, url] of Object.entries(storyUrlReferences) as [
+      StoryUploadDomain,
+      string,
+    ][]) {
+      protection.confirmUploadReference(domain, url);
+    }
 
-    router.push(`/${citySlug}/stories/${slug}`);
+    protection.adapter.begin("relationships");
+    try {
+      await replaceStoryRelationships(
+        supabase,
+        storyId,
+        submittedRelationships,
+      );
+      protection.adapter.confirmDraft("relationships", submittedRelationshipKey);
+    } catch (error) {
+      console.error("Story relationship replacement failed:", error);
+      try {
+        const persisted = await loadStoryRelationships(supabase, storyId);
+        protection.adapter.reconcileDraft(
+          "relationships",
+          storyRelationshipsKey(persisted),
+          submittedRelationshipKey,
+        );
+        setSaveError(
+          "The relationship write did not complete as requested. The current saved set was reloaded; review it before saving again.",
+        );
+      } catch (readError) {
+        console.error("Story relationship result could not be verified:", readError);
+        protection.adapter.failDraft("relationships", true);
+        setSaveError(
+          "The relationship save result is unknown. Do not retry until the saved set can be reloaded.",
+        );
+      }
+      return;
+    } finally {
+      setOperationBusy(false);
+    }
+
+    if (navigate("save-redirect")) {
+      router.push(`/${citySlug}/stories/${submittedSlug}`);
+    }
   }
 
   async function handleDelete() {
     if (!confirm("Are you sure you want to delete this story? This cannot be undone.")) {
       return;
     }
+    if (!navigate("cancel", { abandon: false })) return;
 
     const { error } = await supabase
       .from("civic_stories")
@@ -235,12 +460,40 @@ export default function EditStoryPage({
       return;
     }
 
-    router.push(`/${citySlug}/stories`);
+    if (
+      navigate("router-push", {
+        alreadyConfirmedLeave: true,
+        abandon: true,
+      })
+    ) {
+      router.push(`/${citySlug}/stories`);
+    }
+  }
+
+  function handleCancel() {
+    if (navigate("cancel")) router.push(`/${citySlug}/stories`);
+  }
+
+  if (loading) return <div className="p-6">Loading…</div>;
+  if (!storyId) return <div className="p-6">Story not found</div>;
+  if (!baselineReady) {
+    return (
+      <div className="p-6 space-y-3">
+        <p role="alert">{relationshipLoadError ?? "Loading Story relationships…"}</p>
+        {relationshipLoadError && (
+          <button type="button" onClick={retryRelationshipLoad}>
+            Retry relationship load
+          </button>
+        )}
+      </div>
+    );
   }
 
   return (
     <div className="p-6 space-y-6 max-w-3xl">
       <h1 className="text-3xl font-bold">Edit Story</h1>
+      <StoryProtectionStatus />
+      {saveError && <p role="alert" className="text-red-700">{saveError}</p>}
       {storyId && <a className="text-blue-600 underline" href={`/${citySlug}/panoramas/story/${storyId}`}>Manage panoramas</a>}
 
       <StoryBasicsForm
@@ -296,6 +549,7 @@ export default function EditStoryPage({
         setNeighborhood360Url={setNeighborhood360Url}
         citySlug={citySlug}
         slug={slug}
+        onUploadStateChange={report360Upload}
       />
 
       <StorySponsorForm
@@ -341,6 +595,7 @@ export default function EditStoryPage({
 
       <button
         onClick={handleSave}
+        disabled={operationBusy || !protection.ready || !protection.adapter.canStartSave()}
         className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
       >
         Save Changes
@@ -354,7 +609,8 @@ export default function EditStoryPage({
       </button>
 
       <button
-        onClick={() => router.push(`/${citySlug}/stories`)}
+        onClick={handleCancel}
+        disabled={operationBusy}
         className="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400"
       >
         Cancel
