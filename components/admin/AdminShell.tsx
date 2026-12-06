@@ -62,7 +62,7 @@ export function AdminShell({
               >
                 Change password
               </Link>
-              <form action={logoutAction}>
+              <form action={logoutAction} data-protection-navigation="logout">
                 <Button type="submit" variant="outline" size="sm">
                   Log out
                 </Button>

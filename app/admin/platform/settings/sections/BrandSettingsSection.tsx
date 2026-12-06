@@ -5,6 +5,14 @@ import { toast } from "sonner";
 import { CollapsibleSection } from "@/components/admin/CEO/CollapsibleSection";
 import { ThemeEditor } from "@/components/admin/themes/ThemeEditor";
 import type { ThemePersistence } from "@/components/admin/themes/ThemeState";
+import {
+  useThemeProtection,
+  type ThemeProtectionHandle,
+} from "@/components/admin/protection/ThemeProtection";
+import {
+  THEME_WRITE_TIMEOUT_MS,
+  ThemeWriteError,
+} from "@/lib/protection/themeAdapter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,15 +30,58 @@ type BrandSettingsResponse = {
 };
 
 async function saveBrandAction(payload: Record<string, unknown>) {
-  const response = await fetch("/api/admin/settings/brand", {
-    method: "PATCH",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const result = await response.json();
-  if (!response.ok) {
-    throw new Error(result?.error ?? "Failed to save global brand settings");
+  const controller = new AbortController();
+  const timeout = window.setTimeout(
+    () => controller.abort(),
+    THEME_WRITE_TIMEOUT_MS,
+  );
+  try {
+    const response = await fetch("/api/admin/settings/brand", {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    let result: { success?: unknown; error?: string } | null;
+    try {
+      result = await response.json();
+    } catch {
+      if (controller.signal.aborted) {
+        throw new ThemeWriteError(
+          "Global brand write timed out; its outcome is unknown.",
+          "unconfirmed",
+        );
+      }
+      throw new ThemeWriteError(
+        "The Global Theme API returned an unreadable response.",
+        "unconfirmed",
+      );
+    }
+    if (!response.ok) {
+      const partialPublish = payload.action === "publish" && response.status === 409;
+      throw new ThemeWriteError(
+        result?.error ?? "Failed to save global brand settings",
+        partialPublish ? "partial" : response.status >= 500 ? "unconfirmed" : "failed",
+      );
+    }
+    if (result?.success !== true) {
+      throw new ThemeWriteError(
+        "The Global Theme API response did not confirm the write.",
+        "unconfirmed",
+      );
+    }
+    return result;
+  } catch (error) {
+    if (error instanceof ThemeWriteError) throw error;
+    throw new ThemeWriteError(
+      controller.signal.aborted
+        ? "Global brand write timed out; its outcome is unknown."
+        : error instanceof Error ? error.message : "Global brand write outcome is unknown.",
+      "unconfirmed",
+    );
+  } finally {
+    window.clearTimeout(timeout);
   }
 }
 
@@ -41,6 +92,19 @@ export default function BrandSettingsSection() {
   const [loading, setLoading] = useState(true);
   const [savingLogo, setSavingLogo] = useState(false);
   const [error, setError] = useState("");
+  const protection: ThemeProtectionHandle = useThemeProtection(
+    "theme:global",
+    true,
+    !loading && !error && Boolean(brand?.draft && brand.published),
+  );
+
+  useEffect(() => {
+    if (!protection.ready || !brand?.draft || !brand.published) return;
+    protection.adapter.initializeLogoAssociation(
+      brand.draft.logo_asset_id,
+      brand.published.logo_asset_id,
+    );
+  }, [brand, protection.adapter, protection.ready]);
 
   useEffect(() => {
     let active = true;
@@ -84,50 +148,98 @@ export default function BrandSettingsSection() {
 
   const persistence = useMemo<ThemePersistence>(
     () => ({
-      saveDraft: (theme) =>
-        saveBrandAction({ action: "save_draft", theme_json: theme }),
-      publishTheme: (theme) =>
-        saveBrandAction({
+      saveDraft: async (theme) => {
+        await saveBrandAction({ action: "save_draft", theme_json: theme });
+      },
+      publishTheme: async (theme) => {
+        await saveBrandAction({
           action: "publish",
           theme_json: theme,
           logo_asset_id: draftLogoAssetId || null,
-        }),
+        });
+        const publishedLogoId = draftLogoAssetId || null;
+        setPublishedLogoAssetId(publishedLogoId ?? "");
+        setDraftLogoAssetId(publishedLogoId ?? "");
+        return { logoAssetId: publishedLogoId };
+      },
     }),
     [draftLogoAssetId]
   );
 
   const uploadLogo = useCallback(async (file: File | undefined) => {
     if (!file) return;
+    if (!protection.ready || !protection.adapter.canStart("logo-upload") ||
+        !protection.adapter.canStart("logo-association")) return;
+    protection.adapter.beginLogoUpload();
     const formData = new FormData();
     formData.append("file", file);
     formData.append("asset_type", "logo");
+    const controller = new AbortController();
+    const timeout = window.setTimeout(
+      () => controller.abort(),
+      THEME_WRITE_TIMEOUT_MS,
+    );
     try {
       const response = await fetch("/api/admin/assets/upload", {
         method: "POST",
         credentials: "include",
         body: formData,
+        signal: controller.signal,
       });
       const result = await response.json();
-      if (!response.ok || typeof result.asset_id !== "string") {
-        throw new Error(result?.error ?? "Logo upload failed");
+      if (!response.ok) {
+        throw new ThemeWriteError(
+          result?.error ?? "Logo upload failed",
+          response.status >= 500 ? "unconfirmed" : "failed",
+        );
       }
+      if (typeof result.asset_id !== "string") {
+        throw new ThemeWriteError("The upload response did not confirm an asset ID.", "unconfirmed");
+      }
+      protection.adapter.confirmLogoUpload(result.asset_id);
+      protection.adapter.updateLogoAssociation(
+        result.asset_id,
+        publishedLogoAssetId || null,
+      );
       setDraftLogoAssetId(result.asset_id);
       toast.success("Logo uploaded. Save the draft to retain it.");
     } catch (uploadError) {
-      console.error("Failed to upload global brand logo:", uploadError);
-      toast.error(uploadError instanceof Error ? uploadError.message : "Logo upload failed");
+      const classifiedError = controller.signal.aborted
+        ? new ThemeWriteError("Logo upload timed out; its outcome is unknown.", "unconfirmed")
+        : uploadError;
+      protection.adapter.failLogoUpload(
+        !(classifiedError instanceof ThemeWriteError) ||
+          classifiedError.outcome === "unconfirmed" ||
+          classifiedError.outcome === "partial",
+      );
+      console.error("Failed to upload global brand logo:", classifiedError);
+      toast.error(classifiedError instanceof Error ? classifiedError.message : "Logo upload failed");
+    } finally {
+      window.clearTimeout(timeout);
     }
-  }, []);
+  }, [protection.adapter, protection.ready, publishedLogoAssetId]);
 
   async function saveLogo() {
+    if (!protection.ready || !protection.adapter.canStart("logo-association")) return;
+    const submittedLogoId = draftLogoAssetId || null;
+    protection.adapter.beginLogoAssociation();
     setSavingLogo(true);
     try {
       await saveBrandAction({
         action: "save_logo",
-        logo_asset_id: draftLogoAssetId || null,
+        logo_asset_id: submittedLogoId,
       });
+      protection.adapter.confirmLogoAssociation(
+        submittedLogoId,
+        publishedLogoAssetId || null,
+      );
       toast.success("Draft logo saved");
     } catch (saveError) {
+      protection.adapter.failLogoAssociation(
+        !(saveError instanceof ThemeWriteError) ||
+          saveError.outcome === "unconfirmed" ||
+          saveError.outcome === "partial",
+      );
       console.error("Failed to save global brand logo:", saveError);
       toast.error(saveError instanceof Error ? saveError.message : "Failed to save logo");
     } finally {
@@ -175,6 +287,12 @@ export default function BrandSettingsSection() {
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
               onChange={(event) => void uploadLogo(event.target.files?.[0])}
+              disabled={
+                !protection.ready ||
+                protection.saving ||
+                !protection.adapter.canStart("logo-upload") ||
+                !protection.adapter.canStart("logo-association")
+              }
             />
           </div>
           <div className="flex justify-end">
@@ -182,7 +300,12 @@ export default function BrandSettingsSection() {
               type="button"
               variant="outline"
               onClick={() => void saveLogo()}
-              disabled={savingLogo}
+              disabled={
+                savingLogo ||
+                !protection.ready ||
+                protection.saving ||
+                !protection.adapter.canStart("logo-association")
+              }
             >
               {savingLogo ? "Saving…" : "Save logo draft"}
             </Button>
@@ -197,6 +320,7 @@ export default function BrandSettingsSection() {
         publishedTheme={brand.published.theme_json}
         globalTheme={brand.published.theme_json}
         persistence={persistence}
+        themeProtection={protection}
       />
     </div>
   );

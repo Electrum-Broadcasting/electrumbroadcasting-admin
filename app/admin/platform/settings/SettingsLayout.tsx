@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { useState } from "react";
+import { useThemeNavigation } from "@/components/admin/protection/ThemeProtection";
 
 const SECTIONS = [
   { id: "system", label: "System Preferences" },
@@ -20,6 +21,7 @@ export default function SettingsLayout({
   children: (active: SettingsSectionId) => ReactNode;
 }) {
   const [active, setActive] = useState<SettingsSectionId>("system");
+  const requestNavigation = useThemeNavigation();
 
   return (
     <div className="flex flex-col gap-5 lg:flex-row">
@@ -30,7 +32,9 @@ export default function SettingsLayout({
             <button
               key={s.id}
               type="button"
-              onClick={() => setActive(s.id)}
+              onClick={() => {
+                if (s.id !== active && requestNavigation("page-link")) setActive(s.id);
+              }}
               aria-current={active === s.id ? "page" : undefined}
               className={`block shrink-0 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors lg:w-full ${
                 active === s.id

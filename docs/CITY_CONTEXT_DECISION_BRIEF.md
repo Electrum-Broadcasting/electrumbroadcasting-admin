@@ -367,6 +367,32 @@ The selector should reflect the page.
 
 The page should not be overridden by the selector.
 
+### CITY-SCOPE-001: Invalid city-slug handling
+
+**Status:** Open. **Required before P4 City Context activation.**
+
+Some current city-scoped list pages can render an empty list when the city
+lookup returns no city, including [Moments](../app/%5BcitySlug%5D/moments/page.tsx)
+and [Places](../app/%5BcitySlug%5D/places/(shell)/page.tsx). The Moments
+list can also render a create link using the original slug. A missing city
+result can reflect a lookup failure as well as a nonexistent city; rendering
+the list does not establish that the city exists.
+
+**Risk:** A future selector or URL-derived context could display or accept
+an invalid city scope if it treats the rendered route or raw slug as proof of
+city existence.
+
+**Observed impact:** On the tested invalid-city surfaces, no create option
+was shown and no mutation authority was demonstrated.
+
+**P4 prerequisite:** Resolve a URL city to a real city before it can become
+Current City or drive city-scoped navigation. An invalid slug must produce
+an explicit not-found or invalid-context result rather than a valid-looking
+city list. An unsuccessful lookup must not become the active city; lookup
+failures must be distinguished from confirmed absence. City existence is not
+authorization: existing server-side role, assignment and permission checks
+remain authoritative. Route behavior changes require separate authorization.
+
 ## Decision 5 Unsaved Changes
 
 Unsaved edits take precedence over city switching.

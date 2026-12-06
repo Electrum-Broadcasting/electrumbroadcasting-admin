@@ -5,7 +5,11 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 export default async function ThemeEditorPage({ params }: { params: { cityId: string } }) {
   const supabase = createSupabaseServerClient();
 
-  const [{ data: city, error }, { data: themeRow }, { data: globalSettings, error: globalThemeError }] = await Promise.all([
+  const [
+    { data: city, error },
+    { data: themeRow, error: themeRowError },
+    { data: globalSettings, error: globalThemeError },
+  ] = await Promise.all([
     supabase
       .from("cities")
       .select("id, name")
@@ -23,12 +27,15 @@ export default async function ThemeEditorPage({ params }: { params: { cityId: st
       .maybeSingle(),
   ]);
 
-  if (error || globalThemeError || !city) {
-    console.error("Failed to load CEO theme editor:", error ?? globalThemeError);
+  if (error || themeRowError || globalThemeError || !city) {
+    console.error(
+      "Failed to load CEO theme editor:",
+      error ?? themeRowError ?? globalThemeError,
+    );
     return (
       <><AdminShellTitle title="Theme Not Found" />
         <p role="alert" className="text-sm text-destructive">
-          {error || !city
+          {error || themeRowError || !city
             ? "City or theme not found."
             : "Global brand defaults could not be loaded."}
         </p>

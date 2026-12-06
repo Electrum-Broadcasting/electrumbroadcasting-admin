@@ -1,14 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CollapsibleSection } from "@/components/admin/CEO/CollapsibleSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ThemeStatusBadge } from "./ThemeStatusBadge";
 import { ThemePreview } from "./ThemePreview";
-import { useThemeState } from "./ThemeState";
+import { collectArrayInputs, useThemeState } from "./ThemeState";
 import type { ThemePersistence } from "./ThemeState";
+import {
+  ThemeProtectionStatus,
+  type ThemeProtectionHandle,
+  useThemeProtection,
+} from "@/components/admin/protection/ThemeProtection";
+import type { ThemeProtectionAdapter } from "@/lib/protection/themeAdapter";
 
 const AVAILABLE_FONTS = [
   "Inter",
@@ -128,24 +134,59 @@ function ArrayValueEditor({
   value,
   path,
   onChange,
+  adapter,
+  protectionReady,
+  rawResetVersion,
 }: {
   label: string;
   value: unknown[];
   path: ThemePath;
   onChange: (path: ThemePath, value: unknown) => void;
+  adapter: ThemeProtectionAdapter;
+  protectionReady: boolean;
+  rawResetVersion: number;
 }) {
-  const [text, setText] = useState(() => JSON.stringify(value, null, 2));
+  const appliedText = JSON.stringify(value, null, 2);
+  const pathKey = path.join(".");
+  const previousAppliedText = useRef(appliedText);
+  const skipValueSync = useRef(false);
+  const seenRawResetVersion = useRef(rawResetVersion);
+  const [text, setText] = useState(appliedText);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setText(JSON.stringify(value, null, 2));
-  }, [value]);
+    if (previousAppliedText.current === appliedText) return;
+    previousAppliedText.current = appliedText;
+    if (skipValueSync.current) {
+      skipValueSync.current = false;
+      return;
+    }
+    setText(appliedText);
+    setError("");
+  }, [appliedText]);
+
+  useEffect(() => {
+    if (seenRawResetVersion.current === rawResetVersion) return;
+    seenRawResetVersion.current = rawResetVersion;
+    previousAppliedText.current = appliedText;
+    skipValueSync.current = false;
+    setText(appliedText);
+    setError("");
+  }, [appliedText, rawResetVersion]);
+
+  useEffect(() => {
+    if (protectionReady) {
+      adapter.updateRaw(pathKey, text, error);
+    }
+  }, [adapter, error, pathKey, protectionReady, text]);
 
   function apply() {
     try {
       const parsed: unknown = JSON.parse(text);
       if (!Array.isArray(parsed)) throw new Error("Value must be a JSON array.");
+      skipValueSync.current = JSON.stringify(parsed, null, 2) !== appliedText;
       onChange(path, parsed);
+      adapter.applyRaw(pathKey, text);
       setError("");
     } catch (parseError) {
       setError(parseError instanceof Error ? parseError.message : "Invalid JSON array.");
@@ -177,11 +218,17 @@ function ThemeValueEditor({
   value,
   path,
   onChange,
+  adapter,
+  protectionReady,
+  rawResetVersion,
 }: {
   label: string;
   value: unknown;
   path: ThemePath;
   onChange: (path: ThemePath, value: unknown) => void;
+  adapter: ThemeProtectionAdapter;
+  protectionReady: boolean;
+  rawResetVersion: number;
 }) {
   if (isRecord(value)) {
     const entries = Object.entries(value);
@@ -194,6 +241,9 @@ function ThemeValueEditor({
             value={child}
             path={[...path, key]}
             onChange={onChange}
+            adapter={adapter}
+            protectionReady={protectionReady}
+            rawResetVersion={rawResetVersion}
           />
         ))}
       </div>
@@ -208,6 +258,9 @@ function ThemeValueEditor({
         value={value}
         path={path}
         onChange={onChange}
+        adapter={adapter}
+        protectionReady={protectionReady}
+        rawResetVersion={rawResetVersion}
       />
     );
   }
@@ -248,7 +301,10 @@ function ThemeValueEditor({
           type="number"
           step={bounds?.step ?? "any"}
           value={value}
-          onChange={(event) => onChange(path, Number(event.target.value))}
+          onChange={(event) => {
+            adapter.updateNumberValidity(path.join("."), event.target.validity.badInput);
+            onChange(path, Number(event.target.value));
+          }}
         />
       </div>
     );
@@ -365,6 +421,7 @@ export function ThemeEditor({
   globalTheme,
   persistence,
   subjectLabel,
+  themeProtection,
 }: {
   city: { id: string; name?: string | null };
   draftTheme: unknown;
@@ -372,19 +429,45 @@ export function ThemeEditor({
   globalTheme: unknown;
   persistence?: ThemePersistence;
   subjectLabel?: string;
+  themeProtection?: ThemeProtectionHandle;
 }) {
+  const isGlobal = city.id === "global";
+  const ownProtection = useThemeProtection(
+    isGlobal ? "theme:global" : `theme:city:${city.id}`,
+    isGlobal,
+    !themeProtection,
+  );
+  const protection = themeProtection ?? ownProtection;
+  const [initializedRawAdapter, setInitializedRawAdapter] =
+    useState<ThemeProtectionAdapter | null>(null);
   const {
     localDraftTheme,
     savedDraftTheme,
     savedPublishedTheme,
     isEditing,
     loading,
+    restoring,
+    rawResetVersion,
     updateThemePath,
     saveDraft,
     publishTheme,
     restoreDefaults,
-  } = useThemeState(city, draftTheme, publishedTheme, globalTheme, persistence);
+  } = useThemeState(
+    city,
+    draftTheme,
+    publishedTheme,
+    globalTheme,
+    persistence,
+    { adapter: protection.adapter, ready: protection.ready },
+  );
   const [showDiff, setShowDiff] = useState(false);
+
+  useEffect(() => {
+    if (!protection.ready) return;
+    protection.adapter.initializeRawInputs(collectArrayInputs(localDraftTheme));
+    setInitializedRawAdapter(protection.adapter);
+  }, [localDraftTheme, protection.adapter, protection.ready]);
+  const rawInputsReady = protection.ready && initializedRawAdapter === protection.adapter;
 
   const coveredRootKeys = new Set<string>(
     EDITOR_SECTIONS.flatMap((section) => [section.path[0], ...(section.rootKeys ?? [])])
@@ -400,7 +483,10 @@ export function ThemeEditor({
 
   return (
     <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)]">
-      <div className="min-w-0 space-y-4">
+      <fieldset
+        disabled={restoring}
+        className="min-w-0 space-y-4 border-0 p-0"
+      >
         <div className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-card p-4 shadow-sm">
           <div>
             <p className="text-sm text-muted-foreground">
@@ -450,6 +536,9 @@ export function ThemeEditor({
                       value={child}
                       path={fieldPath}
                       onChange={updateThemePath}
+                      adapter={protection.adapter}
+                      protectionReady={rawInputsReady}
+                      rawResetVersion={rawResetVersion}
                     />
                   ))}
                 </div>
@@ -475,6 +564,9 @@ export function ThemeEditor({
                   value={localDraftTheme[key]}
                   path={[key]}
                   onChange={updateThemePath}
+                  adapter={protection.adapter}
+                  protectionReady={rawInputsReady}
+                  rawResetVersion={rawResetVersion}
                 />
               ))}
             </div>
@@ -519,7 +611,7 @@ export function ThemeEditor({
             type="button"
             variant="outline"
             onClick={restoreDefaults}
-            disabled={loading}
+            disabled={loading || !protection.canStart("draft-theme")}
           >
             Restore defaults
           </Button>
@@ -527,19 +619,25 @@ export function ThemeEditor({
             type="button"
             variant="secondary"
             onClick={saveDraft}
-            disabled={loading || !isEditing}
+            disabled={loading || !isEditing || !protection.canStart("draft-theme")}
           >
             Save draft
           </Button>
           <Button
             type="button"
             onClick={publishTheme}
-            disabled={loading}
+            disabled={
+              loading ||
+              !protection.canStart("draft-theme") ||
+              !protection.canStart("publication") ||
+              (isGlobal && !protection.canStart("logo-association"))
+            }
           >
             Publish
           </Button>
         </div>
-      </div>
+        <ThemeProtectionStatus />
+      </fieldset>
 
       <aside className="xl:sticky xl:top-4">
         <ThemePreview
