@@ -1,4 +1,4 @@
-import defaultTheme from "@/themes/default.json";
+import { createDefaultLovableTheme } from "@/src/lib/lovable-theme";
 
 type ThemeObject = Record<string, unknown>;
 
@@ -18,9 +18,8 @@ function mergeTheme(defaults: ThemeObject, overrides: ThemeObject): ThemeObject 
   return result;
 }
 
-export function loadMergedTheme(theme: unknown, baseTheme: unknown = defaultTheme): ThemeObject {
-  const defaults = isThemeObject(baseTheme)
-    ? mergeTheme(defaultTheme as ThemeObject, baseTheme)
-    : (defaultTheme as ThemeObject);
+export function loadMergedTheme(theme: unknown, baseTheme?: unknown): ThemeObject {
+  const defaultTheme = createDefaultLovableTheme();
+  const defaults = isThemeObject(baseTheme) ? mergeTheme(defaultTheme, baseTheme) : defaultTheme;
   return mergeTheme(defaults, isThemeObject(theme) ? theme : {});
 }

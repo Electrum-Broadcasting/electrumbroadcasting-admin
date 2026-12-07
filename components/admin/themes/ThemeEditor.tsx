@@ -15,80 +15,46 @@ import {
   useThemeProtection,
 } from "@/components/admin/protection/ThemeProtection";
 import type { ThemeProtectionAdapter } from "@/lib/protection/themeAdapter";
-
-const AVAILABLE_FONTS = [
-  "Inter",
-  "Montserrat",
-  "Roboto",
-  "Lato",
-  "Merriweather",
-  "Source Sans Pro",
-] as const;
+import {
+  COLOR_GROUP_LABELS,
+  COLOR_TOKENS,
+  RADIUS_BASE_KEY,
+  TYPE_STYLE_KEYS,
+  type ColorGroup,
+} from "@/src/lib/lovable-theme";
+import { validateTheme } from "@/lib/themes/validateTheme";
 
 type ThemeRecord = Record<string, unknown>;
 type ThemePath = string[];
 
-const ROOT_COLOR_KEYS = [
-  "background",
-  "foreground",
-  "primary",
-  "primary_foreground",
-  "secondary",
-  "secondary_foreground",
-  "accent",
-  "accent_foreground",
-  "destructive",
-  "destructive_foreground",
-  "ink",
-  "gold",
-  "gold_glow",
-  "card",
-  "card_foreground",
-  "popover",
-  "popover_foreground",
-  "muted",
-  "muted_foreground",
-  "header_solid",
-  "museum_warm",
-  "border",
-  "input",
-  "ring",
-  "chart_1",
-  "chart_2",
-  "chart_3",
-  "chart_4",
-  "chart_5",
-  "sidebar",
-  "sidebar_foreground",
-  "sidebar_primary",
-  "sidebar_primary_foreground",
-  "sidebar_accent",
-  "sidebar_accent_foreground",
-  "sidebar_border",
-  "sidebar_ring",
-];
-
-const EDITOR_SECTIONS: Array<{
+type EditorField = { key: string; path: ThemePath };
+type EditorSection = {
   title: string;
-  path: ThemePath;
-  rootKeys?: string[];
   description?: string;
-}> = [
-  { title: "Colors", path: ["colors"], rootKeys: ROOT_COLOR_KEYS },
-  { title: "Typography", path: ["typography"] },
-  { title: "Spacing", path: ["spacing"] },
-  { title: "Radius", path: ["radius"], rootKeys: ["radius_base", "radius_round", "radius_search_input"] },
-  { title: "Shadows", path: ["shadows"], rootKeys: ["shadow_museum_tile", "shadow_search_input"] },
-  { title: "Motion", path: ["motion"] },
-  { title: "Layout", path: ["layout"] },
-  { title: "Cards", path: ["cards"] },
-  { title: "Sections", path: ["sections"] },
-  { title: "Hero", path: ["hero"] },
-  { title: "Gallery", path: ["gallery"] },
-  { title: "Panorama", path: ["panorama"] },
-  { title: "Hotspots", path: ["hotspots"] },
-  { title: "Timeline", path: ["timeline"] },
-  { title: "Objects", path: ["objects"] },
+  fields: EditorField[];
+};
+
+const COLOR_GROUPS: ColorGroup[] = ["semantic", "neutral", "utility", "charts", "sidebar"];
+const EDITOR_SECTIONS: EditorSection[] = [
+  ...COLOR_GROUPS.map((group) => ({
+    title: COLOR_GROUP_LABELS[group],
+    fields: COLOR_TOKENS
+      .filter((token) => token.group === group)
+      .map((token) => ({ key: token.key, path: [token.key] })),
+  })),
+  {
+    title: "Typography",
+    description: "Edit the canonical font families and structured style blocks.",
+    fields: [
+      { key: "families", path: ["typography", "families"] },
+      ...TYPE_STYLE_KEYS.map((key) => ({ key, path: ["typography", key] })),
+    ],
+  },
+  {
+    title: "Radius",
+    description: "Only the canonical base radius is editable; other radii remain preserved.",
+    fields: [{ key: RADIUS_BASE_KEY, path: [RADIUS_BASE_KEY] }],
+  },
 ];
 
 function isRecord(value: unknown): value is ThemeRecord {
@@ -101,18 +67,8 @@ function getAtPath(value: ThemeRecord, path: ThemePath): unknown {
   }, value);
 }
 
-function colorPickerValue(value: string) {
-  return /^#[0-9a-f]{6}$/i.test(value) ? value : "#000000";
-}
-
-function isColorField(key: string, value: unknown) {
-  return (
-    typeof value === "string" &&
-    (key.toLowerCase().includes("color") ||
-      ROOT_COLOR_KEYS.includes(key) ||
-      key === "ink" ||
-      key === "gold")
-  );
+function isColorField(key: string) {
+  return COLOR_TOKENS.some((token) => token.key === key);
 }
 
 function sliderBounds(path: ThemePath, value: number) {
@@ -230,6 +186,20 @@ function ThemeValueEditor({
   protectionReady: boolean;
   rawResetVersion: number;
 }) {
+  if (isColorField(path[path.length - 1])) {
+    return (
+      <div className="space-y-2">
+        <Label htmlFor={`theme-${path.join("-")}`} className="capitalize">{label}</Label>
+        <Input
+          id={`theme-${path.join("-")}`}
+          value={typeof value === "string" ? value : ""}
+          onChange={(event) => onChange(path, event.target.value)}
+          placeholder="oklch(13% .02 240)"
+        />
+      </div>
+    );
+  }
+
   if (isRecord(value)) {
     const entries = Object.entries(value);
     return (
@@ -306,51 +276,6 @@ function ThemeValueEditor({
             onChange(path, Number(event.target.value));
           }}
         />
-      </div>
-    );
-  }
-
-  if (typeof value === "string" && isColorField(path[path.length - 1], value)) {
-    return (
-      <div className="space-y-2">
-        <Label htmlFor={fieldId} className="capitalize">{label}</Label>
-        <div className="flex items-center gap-3">
-          <input
-            aria-label={`${label} color picker`}
-            type="color"
-            value={colorPickerValue(value)}
-            onChange={(event) => onChange(path, event.target.value)}
-            className="h-10 w-14 cursor-pointer rounded-md border border-input bg-background p-1"
-          />
-          <Input
-            id={fieldId}
-            value={value}
-            onChange={(event) => onChange(path, event.target.value)}
-            placeholder="CSS color value"
-          />
-        </div>
-      </div>
-    );
-  }
-
-  if (
-    typeof value === "string" &&
-    /^(heading|body|display|serif)$/.test(path[path.length - 1]) &&
-    path.includes("typography")
-  ) {
-    return (
-      <div className="space-y-2">
-        <Label htmlFor={fieldId} className="capitalize">{label}</Label>
-        <select
-          id={fieldId}
-          className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-          value={value}
-          onChange={(event) => onChange(path, event.target.value)}
-        >
-          {[...new Set([value, ...AVAILABLE_FONTS])].map((font) => (
-            <option key={font} value={font}>{font}</option>
-          ))}
-        </select>
       </div>
     );
   }
@@ -468,13 +393,7 @@ export function ThemeEditor({
     setInitializedRawAdapter(protection.adapter);
   }, [localDraftTheme, protection.adapter, protection.ready]);
   const rawInputsReady = protection.ready && initializedRawAdapter === protection.adapter;
-
-  const coveredRootKeys = new Set<string>(
-    EDITOR_SECTIONS.flatMap((section) => [section.path[0], ...(section.rootKeys ?? [])])
-  );
-  const otherKeys = Object.keys(localDraftTheme).filter(
-    (key) => !coveredRootKeys.has(key)
-  );
+  const validationError = validateTheme(localDraftTheme);
 
   const themeDiff = compareThemes(
     savedDraftTheme ?? localDraftTheme,
@@ -502,24 +421,17 @@ export function ThemeEditor({
           />
         </div>
 
-        {EDITOR_SECTIONS.map((section, index) => {
-          const value = getAtPath(localDraftTheme, section.path);
-          const nestedObject = isRecord(value) ? value : null;
-          const directKeys =
-            section.rootKeys?.filter(
-              (key) => key in localDraftTheme && !(nestedObject && key in nestedObject)
-            ) ?? [];
-          const fields: Array<[string, unknown, ThemePath]> = [
-            ...(nestedObject
-              ? Object.entries(nestedObject).map(
-                  ([key, child]): [string, unknown, ThemePath] => [key, child, [...section.path, key]]
-                )
-              : []),
-            ...directKeys.map(
-              (key): [string, unknown, ThemePath] => [key, localDraftTheme[key], [key]]
-            ),
-          ];
+        {validationError ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive"
+          >
+            This stored Theme does not match the canonical contract. Saving and publishing are disabled; use Restore defaults to replace the current draft. Stored records are not changed until you choose an action.
+            <p className="mt-1 font-mono text-xs">{validationError}</p>
+          </div>
+        ) : null}
 
+        {EDITOR_SECTIONS.map((section, index) => {
           return (
             <CollapsibleSection
               key={section.title}
@@ -527,14 +439,14 @@ export function ThemeEditor({
               description={section.description}
               defaultOpen={index < 2}
             >
-              {fields.length ? (
+              {section.fields.length ? (
                 <div className="grid gap-4 md:grid-cols-2">
-                  {fields.map(([key, child, fieldPath]) => (
+                  {section.fields.map(({ key, path }) => (
                     <ThemeValueEditor
-                      key={fieldPath.join(".")}
+                      key={path.join(".")}
                       label={key.replaceAll("_", " ")}
-                      value={child}
-                      path={fieldPath}
+                      value={getAtPath(localDraftTheme, path)}
+                      path={path}
                       onChange={updateThemePath}
                       adapter={protection.adapter}
                       protectionReady={rawInputsReady}
@@ -550,28 +462,6 @@ export function ThemeEditor({
             </CollapsibleSection>
           );
         })}
-
-        {otherKeys.length ? (
-          <CollapsibleSection
-            title="Other"
-            description="Theme fields not covered by the sections above."
-          >
-            <div className="grid gap-4 md:grid-cols-2">
-              {otherKeys.map((key) => (
-                <ThemeValueEditor
-                  key={key}
-                  label={key.replaceAll("_", " ")}
-                  value={localDraftTheme[key]}
-                  path={[key]}
-                  onChange={updateThemePath}
-                  adapter={protection.adapter}
-                  protectionReady={rawInputsReady}
-                  rawResetVersion={rawResetVersion}
-                />
-              ))}
-            </div>
-          </CollapsibleSection>
-        ) : null}
 
         <CollapsibleSection title="Draft vs published" description="Review stored changes before publishing.">
           <div className="flex items-center justify-between gap-4">
@@ -619,7 +509,7 @@ export function ThemeEditor({
             type="button"
             variant="secondary"
             onClick={saveDraft}
-            disabled={loading || !isEditing || !protection.canStart("draft-theme")}
+            disabled={loading || Boolean(validationError) || !isEditing || !protection.canStart("draft-theme")}
           >
             Save draft
           </Button>
@@ -628,6 +518,7 @@ export function ThemeEditor({
             onClick={publishTheme}
             disabled={
               loading ||
+              Boolean(validationError) ||
               !protection.canStart("draft-theme") ||
               !protection.canStart("publication") ||
               (isGlobal && !protection.canStart("logo-association"))

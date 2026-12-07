@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { loadMergedTheme } from "@/lib/themes/loadTheme";
-import defaultTheme from "@/themes/default.json";
+import { createDefaultLovableTheme } from "@/src/lib/lovable-theme";
+import { validateTheme } from "@/lib/themes/validateTheme";
 import {
   THEME_WRITE_TIMEOUT_MS,
   ThemeWriteError,
@@ -65,7 +66,7 @@ export function useThemeState(
   protection?: { adapter: ThemeProtectionAdapter; ready: boolean },
 ) {
   const [localDraftTheme, setLocalDraftTheme] = useState<ThemeObject>(() =>
-    loadMergedTheme(draftTheme ?? publishedTheme, globalTheme ?? defaultTheme) as ThemeObject
+    loadMergedTheme(draftTheme ?? publishedTheme, globalTheme) as ThemeObject
   );
   const [savedDraftTheme, setSavedDraftTheme] = useState<ThemeObject | null>(
     draftTheme ? cloneTheme(draftTheme) : null
@@ -96,7 +97,7 @@ export function useThemeState(
 
   useEffect(() => {
     setLocalDraftTheme(
-      loadMergedTheme(draftTheme ?? publishedTheme, globalTheme ?? defaultTheme) as ThemeObject
+      loadMergedTheme(draftTheme ?? publishedTheme, globalTheme) as ThemeObject
     );
     setSavedDraftTheme(draftTheme ? cloneTheme(draftTheme) : null);
     setSavedPublishedTheme(cloneTheme(publishedTheme));
@@ -108,7 +109,7 @@ export function useThemeState(
 
   const isEditing = !themesMatch(
     localDraftTheme,
-    loadMergedTheme(savedDraftTheme ?? savedPublishedTheme, globalTheme ?? defaultTheme)
+    loadMergedTheme(savedDraftTheme ?? savedPublishedTheme, globalTheme)
   );
 
   function updateThemePath(path: string[], value: unknown) {
@@ -184,6 +185,11 @@ export function useThemeState(
   async function saveDraft() {
     if (!protection?.ready || !protection.adapter.canStart("draft-theme")) return;
     const submitted = structuredClone(localDraftTheme);
+    const validationError = validateTheme(submitted);
+    if (validationError) {
+      toast.error(`Theme cannot be saved: ${validationError}`);
+      return;
+    }
     protection.adapter.beginDraft();
     setLoading(true);
     try {
@@ -213,6 +219,11 @@ export function useThemeState(
         !protection.adapter.canStart("publication") ||
         (isGlobal && !protection.adapter.canStart("logo-association"))) return;
     const submitted = structuredClone(localDraftTheme);
+    const validationError = validateTheme(submitted);
+    if (validationError) {
+      toast.error(`Theme cannot be published: ${validationError}`);
+      return;
+    }
     protection.adapter.beginPublish();
     setLoading(true);
     try {
@@ -252,7 +263,14 @@ export function useThemeState(
 
   async function restoreDefaults() {
     if (!protection?.ready || !protection.adapter.canStart("draft-theme")) return;
-    const defaultDraft = loadMergedTheme(globalTheme ?? defaultTheme) as ThemeObject;
+    const defaultDraft = isGlobal
+      ? createDefaultLovableTheme()
+      : loadMergedTheme(globalTheme) as ThemeObject;
+    const validationError = validateTheme(defaultDraft);
+    if (validationError) {
+      toast.error(`Defaults cannot be restored: ${validationError}`);
+      return;
+    }
     const submittedBeforeRestore = currentDraftRef.current;
     if (protection.adapter.state("draft-theme")?.dirty ||
         protection.adapter.state("raw-json")?.dirty) {
