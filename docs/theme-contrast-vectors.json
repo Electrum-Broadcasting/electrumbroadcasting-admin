@@ -1,0 +1,43 @@
+{
+  "artifact_status": "PARTIAL - PAIRING RULES ENCODED; EXPECTED NUMERICAL VECTORS NOT SUPPLIED",
+  "algorithm": "WCAG 2.1 relative luminance contrast ratio (L1 + 0.05) / (L2 + 0.05)",
+  "oklch_conversion": "Convert OKLCH to linear sRGB before calculating luminance.",
+  "delta_l": {
+    "formula": "abs(L_foreground - L_background)",
+    "role": "Real-time editor heuristic only; not normative pass/fail",
+    "threshold": "0.65",
+    "source": "TCC-005"
+  },
+  "vectors": [
+    { "foreground": "foreground", "background": "background", "use": "body text", "minimum_ratio": 4.5 },
+    { "foreground": "foreground", "background": "background", "use": "large/display text", "minimum_ratio": 3.0 },
+    { "foreground": "card_foreground", "background": "card", "use": "card text", "minimum_ratio": 4.5 },
+    { "foreground": "popover_foreground", "background": "popover", "use": "popover text", "minimum_ratio": 4.5 },
+    { "foreground": "muted_foreground", "background": "background", "use": "metadata text", "minimum_ratio": 4.5, "large_text_minimum_ratio": 3.0 },
+    { "foreground": "primary_foreground", "background": "primary", "use": "solid primary action", "minimum_ratio": 4.5, "catalog_alternate": "buttonText", "alternate_status": "UNRESOLVED - no canonical mapping supplied" },
+    { "foreground": "secondary_foreground", "background": "secondary", "use": "secondary controls", "minimum_ratio": 4.5 },
+    { "foreground": "accent_foreground", "background": "accent", "use": "accent controls", "minimum_ratio": 4.5 },
+    { "foreground": "destructive_foreground", "background": "destructive", "use": "destructive controls", "minimum_ratio": 4.5 },
+    { "foreground": "border/input/ring", "background": "background", "use": "non-text UI components", "minimum_ratio": 3.0 },
+    { "foreground": "HUD overlay text", "background": "composited baseline surface", "use": "panorama HUD", "minimum_ratio": 4.5, "backplate_alpha_values": [0.70, 0.96] }
+  ],
+  "admin_adjustment": {
+    "publish_gate": "Disabled when any required pairing fails its threshold.",
+    "target_ratio": 4.6,
+    "method": "Shift foreground L at fixed H/C; if gamut limit is reached without passing 4.5, reduce C toward zero.",
+    "unresolved": "TCC-005 does not say how the 4.6 target interacts with large-text/non-text 3.0 thresholds or multiple failing pairings."
+  },
+  "public_fallback": {
+    "dark_background_condition": "L_background < 0.50",
+    "dark_background_foreground": "oklch(0.96 0.01 90)",
+    "light_background_condition": "L_background >= 0.50",
+    "light_background_foreground": "oklch(0.13 0.02 240)",
+    "unresolved": "TCC-005 describes a general <4.5:1 fallback while some listed pairings have 3.0:1 thresholds."
+  },
+  "unresolved": [
+    "No explicit foreground/background numeric input vectors or expected computed ratios are supplied in TCC-005; none are invented here.",
+    "BLOCKED: MISSING OWNER DECISION - Confirm fallback threshold per pairing and behavior when one foreground participates in multiple pairings.",
+    "Translucent composite examples are limited to the specified backplate alpha values; base-color sample inputs are not supplied."
+  ],
+  "source": "docs/OWNER DECISION DOCUMENT.md TCC-005"
+}

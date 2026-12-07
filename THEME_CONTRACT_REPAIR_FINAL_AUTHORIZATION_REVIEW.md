@@ -9,7 +9,9 @@ The accepted contract decisions and completed assessments materially reduce
 the earlier uncertainty. However, the current Admin still has an independent
 generic Theme writer that bypasses canonical validation and Theme Protection.
 In addition, the available evidence does not establish full public
-consumer/catalog parity or close the Theme Protection acceptance record.
+consumer/catalog parity. Theme Protection is accepted for the implemented
+City and Global editors with documented limitations; its older P3.3B record
+needs reconciliation with the newer browser-validation summary.
 
 This is a go/no-go review only. No code, data, API, migration, permission,
 governance, Theme Protection, public UI, Story, or City Context changes were
@@ -29,9 +31,12 @@ The executable catalog is present at
 this checkout. The public city application source and deployed revision are
 not present here. The DTO-008 correction validation reports passing
 source-level tests, but does not provide live deployment, RLS/role, or browser
-render verification. The named Theme Protection browser validation matrix
-was not found in the workspace; the existing P3.3B record still reports
-browser/live-role validation outstanding.
+render verification. The Theme Protection browser validation summary is now
+present at
+[`docs/THEME PROTECTION BROWSER VALIDATION.md`](docs/THEME%20PROTECTION%20BROWSER%20VALIDATION.md);
+it records acceptance for the implemented City and Global Theme editor
+surfaces. The older P3.3B rollback record has not been reconciled with this
+newer acceptance record.
 
 ## 1. Theme DTO Readiness Assessment
 
@@ -101,25 +106,39 @@ contract/runtime differences.
 
 ## 4. Theme Protection Readiness Assessment
 
-**Not sufficiently evidenced for final acceptance in this workspace.**
+**Accepted for the implemented City and Global Theme editor surfaces, with
+documented limitations.**
 
-The authorization background says
-`THEME_PROTECTION_BROWSER_VALIDATION_MATRIX` is complete. However, that
-Theme-specific artifact is not present in the checkout, and
-[`P3_3B_THEME_PROTECTION_ROLLBACK.md`](P3_3B_THEME_PROTECTION_ROLLBACK.md)
-still states that browser/live-role validation has not been run and that
-THEME BLOCKER 001 remains open.
+The supplied
+[`THEME PROTECTION BROWSER VALIDATION.md`](docs/THEME%20PROTECTION%20BROWSER%20VALIDATION.md)
+records browser validation of City and Global Theme editors for CEO and
+PLATFORM_ADMIN, including dirty-state navigation warnings, Stay/Leave,
+shell/settings navigation, logout, reload/tab-close warnings, and no
+automatic save or publish. It classifies CITY_ADMIN validation as N/A because
+no CITY_ADMIN Theme editing surface exists. It accepts Protection for the
+implemented surfaces.
 
-THEME BLOCKER 001 concerns ambiguous write settlement after abandonment and
-re-entry. It is documented as a separate architectural limitation and need
-not be solved by Theme Contract Repair if the repair preserves existing
-Protection semantics. The conflicting completion record must still be
-reconciled and the accepted browser/role evidence attached before claiming
-Theme Protection operational.
+Known limitations remain: browser Back/Forward is unsupported or
+inconsistent; raw JSON, ambiguous outcomes, and re-entry after an unconfirmed
+outcome were not manually testable on the reviewed surfaces; and THEME
+BLOCKER 001 remains open for settlement after abandonment/re-entry. The
+older [`P3_3B_THEME_PROTECTION_ROLLBACK.md`](P3_3B_THEME_PROTECTION_ROLLBACK.md)
+still says browser/live-role validation has not been run, so that record
+should be reconciled with the newer acceptance summary.
 
-**Classification:** blocking for final repair acceptance until the validation
-status is supported by an authoritative artifact; not authorization to
-redesign Protection or to include THEME-PERSIST-001.
+The browser matrix also records failures in Theme load/save/publish/restore
+or association workflows. The supplied summary says these are tracked under
+Theme persistence and contract-repair workstreams when Protection correctly
+preserved dirty state, warned on navigation, and avoided automatic retries
+or false settlement.
+
+**Classification:** Theme Protection is not an independent blocker to
+contract repair if the repair preserves the accepted Protection behavior.
+THEME BLOCKER 001 remains a separate limitation and is not included in this
+authorization. The newer browser-validation summary records acceptance and
+supersedes the older P3.3B statement that browser validation was outstanding;
+the P3.3B record should be updated for documentary consistency, but this
+stale record is not a new implementation gate.
 
 ## 5. Theme Writer Impact Assessment
 
@@ -207,29 +226,25 @@ define a backup/rollback boundary. No Theme data was changed in this review.
 1. **Generic writer disposition:** it bypasses canonical validation and
    Protection. Its access, usage, capability needs, and safe final disposition
    are unresolved; it was explicitly retained as a blocker.
-2. **Protection evidence conflict:** the authorization says its browser
-   matrix is complete, but the Theme-specific artifact is absent and P3.3B
-   says browser/live-role validation remains outstanding. THEME BLOCKER 001
-   remains separately open.
-3. **Public/runtime parity:** DTO-008 passes only at reported source/test
+2. **Public/runtime parity:** DTO-008 passes only at reported source/test
    level; the city checkout/deployed revision and full rendering/validation
    parity are unavailable here. Public review records remaining typography,
    motion, dark, asset, partial/legacy, and deployment limitations.
-4. **Shared validator/catalog parity:** Admin and catalog normalizers do not
+3. **Shared validator/catalog parity:** Admin and catalog normalizers do not
    enforce identical strictness. Shared valid/invalid fixtures and public
    compatibility checks are needed before asserting the runtime matches the
    canonical DTO.
-5. **Data transition procedure:** existing noncanonical records require an
+4. **Data transition procedure:** existing noncanonical records require an
    explicit authorized treatment. No migration is inherently indicated, but
    no change to stored/published rows is authorized by this review.
 
 ## 10. Next-Step Recommendation
 
 **Resolve the specific remaining blockers before authorizing the full repair:**
-attach/reconcile Theme Protection browser-role evidence, complete the
-THEME-WRITER-002 disposition without changing intended access implicitly,
-and verify shared catalog/validator plus public compatibility against
-fixtures. Keep THEME-PERSIST-001 separate.
+complete the THEME-WRITER-002 disposition without changing intended access
+implicitly, and verify shared catalog/validator plus public compatibility
+against fixtures. Keep THEME-PERSIST-001 separate. Update the older P3.3B
+record as a documentation follow-up, not a Protection redesign.
 
 ## Required Final Answers
 
@@ -241,25 +256,26 @@ fixtures. Keep THEME-PERSIST-001 separate.
    Deployed/public parity is unverified.
 3. **Is the public consumer compatible?** DTO-008 reports a source-level
    pass; full Theme compatibility and deployed behavior are not established.
-4. **Is Theme Protection sufficiently complete?** Not established from the
-   available evidence; completion assertion conflicts with P3.3B and the
-   missing Theme-specific validation artifact. THEME BLOCKER 001 remains
-   separate.
+4. **Is Theme Protection sufficiently complete?** Accepted for the
+   implemented City and Global Theme editors, with documented browser-history
+   and ambiguous-settlement limitations. THEME BLOCKER 001 remains separate;
+   the older P3.3B record is stale and should be updated, but it does not
+   block contract repair.
 5. **Does THEME-WRITER-002 block repair?** Yes, until its bypass path has an
    authorized disposition and single-writer compatibility is established.
 6. **Does THEME-PERSIST-001 block repair?** No, as long as its write boundary
    is not changed; it remains a separate workstream.
-7. **Is any critical source material still missing?** Yes: the
-   Theme-specific Protection browser/role evidence artifact and accessible
-   current/deployed public consumer source/revision for fresh parity
+7. **Is any critical source material still missing?** The Theme-specific
+   Protection browser-validation summary is present. The current/deployed
+   public consumer source/revision is not available here for fresh parity
    verification.
 8. **Are any contract conflicts still unresolved?** The accepted
    reconciliation resolves the target color/typography authority conflicts;
    validator/runtime parity and actual public consumption remain unresolved.
 9. **Is Theme Contract Repair READY?** No — **BLOCKED**.
-10. **If not, what exactly remains?** Writer disposition, Protection
-    evidence reconciliation, public/runtime parity, shared validator fixtures,
-    and an authorized data transition plan for existing noncanonical values.
+10. **If not, what exactly remains?** Writer disposition, public/runtime
+    parity, shared validator fixtures, and an authorized data transition plan
+    for existing noncanonical values.
 11. **Recommended next step?** Resolve those blockers before granting
     implementation authorization; keep THEME-PERSIST-001 separate.
 

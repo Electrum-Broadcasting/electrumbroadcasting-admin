@@ -1,0 +1,52 @@
+{
+  "artifact_status": "PARTIAL - POLICY CASES ENCODED; NUMERICAL CONVERSION VECTORS BLOCKED",
+  "target_gamut": "sRGB",
+  "valid_channel_bounds": {
+    "L": [0.0, 1.0],
+    "C": [0.0, 0.4],
+    "H_degrees": [0, 360],
+    "alpha": [0.0, 1.0]
+  },
+  "mapping_policy": "For valid out-of-sRGB-gamut OKLCH, preserve L and H and reduce C toward zero with binary search until converted sRGB channels are within [0.0,1.0].",
+  "cases": [
+    {
+      "case": "syntactically malformed literal",
+      "input_example": "#xyz",
+      "admin_expected": "Reject; field error; save/publish disabled.",
+      "public_expected": "Replace corrupted token with its catalog default and emit the specified warning."
+    },
+    {
+      "case": "missing color parameters",
+      "input_example": "UNRESOLVED - TCC-006 names this case but supplies no exact literal.",
+      "admin_expected": "Reject; field error; save/publish disabled.",
+      "public_expected": "Replace corrupted token with its catalog default and emit the specified warning."
+    },
+    {
+      "case": "undefined color parameter",
+      "input_example": "oklch(undefined ...)",
+      "admin_expected": "Reject; field error; save/publish disabled.",
+      "public_expected": "Replace corrupted token with its catalog default and emit the specified warning."
+    },
+    {
+      "case": "valid OKLCH outside sRGB gamut",
+      "input_example": "UNRESOLVED - no numeric color coordinates supplied by TCC-006.",
+      "admin_expected": "Warn and clamp preview; API clamps on ingestion and returns advisory notice.",
+      "public_expected": "Use browser-native CSS Color 4 gamut mapping or a pre-clamped token.",
+      "preserve": ["L", "H"],
+      "reduce": "C"
+    },
+    {
+      "case": "out-of-range coordinates",
+      "input_example": "Symbolic L<0, L>1, C<0, H outside [0,360], and alpha outside [0,1]; no concrete vectors invented.",
+      "owner_stated_normalization": "Clamp L to [0,1], C to >=0, normalize H modulo 360, clamp alpha to [0,1].",
+      "conflict": "TCC-006 also says gamut mapping never changes L. Required precedence between out-of-range normalization and constant-L gamut mapping is unresolved."
+    }
+  ],
+  "unresolved": [
+    "BLOCKED: MISSING OWNER DECISION - Reference OKLCH-to-sRGB conversion and numerical tolerance.",
+    "BLOCKED: MISSING OWNER DECISION - Binary-search termination and serialized precision/rounding.",
+    "BLOCKED: MISSING OWNER DECISION - Reconcile L-preservation with L-clamping for out-of-range L.",
+    "No numerical gamut test colors are specified; numeric inputs and expected channel outputs are not invented."
+  ],
+  "source": "docs/OWNER DECISION DOCUMENT.md TCC-006"
+}

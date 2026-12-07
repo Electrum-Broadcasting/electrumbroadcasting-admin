@@ -7,11 +7,13 @@ export function ThemeForm({
   draftTheme,
   publishedTheme,
   globalTheme,
+  canPublish = true,
 }: {
   city: { id: string; name: string };
   draftTheme: unknown;
   publishedTheme: unknown;
   globalTheme: unknown;
+  canPublish?: boolean;
 }) {
   return (
     <ThemeEditor
@@ -19,6 +21,7 @@ export function ThemeForm({
       draftTheme={draftTheme}
       publishedTheme={publishedTheme}
       globalTheme={globalTheme}
+      canPublish={canPublish}
     />
   );
 }

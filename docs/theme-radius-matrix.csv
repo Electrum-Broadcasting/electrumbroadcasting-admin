@@ -1,0 +1,11 @@
+Token,Derived From,Formula,Runtime,Status,Source
+radius_base,NONE,"0.25rem default; constrained 0px through 8px",Stored input,Explicitly stated,"docs/THEME_TOKEN_CATALOG.md section 5; docs/CATALOG_CONFORMANCE_DECISION.md section 3; docs/THEME_SCHEMA.md"
+radius_sm,radius_base,"calc(var(--radius) - 2px)",Derived CSS token,Explicitly stated,"docs/THEME_TOKEN_CATALOG.md section 5; docs/CATALOG_CONFORMANCE_DECISION.md section 3"
+radius_md,radius_base,"var(--radius)",Derived CSS token,Explicitly stated,"docs/THEME_TOKEN_CATALOG.md section 5"
+radius_lg,radius_base,"calc(var(--radius) + 4px)",Derived CSS token,Explicitly stated,"docs/THEME_TOKEN_CATALOG.md section 5; docs/CATALOG_CONFORMANCE_DECISION.md section 3"
+radius_xl,UNRESOLVED,UNRESOLVED,UNRESOLVED,"BLOCKED: MISSING OWNER DECISION - catalog conformance decision defers whether this Schema/runtime token remains", "docs/THEME_SCHEMA.md; docs/CATALOG_CONFORMANCE_DECISION.md section 3"
+radius_2xl,UNRESOLVED,UNRESOLVED,UNRESOLVED,"BLOCKED: MISSING OWNER DECISION - catalog conformance decision defers whether this Schema/runtime token remains", "docs/THEME_SCHEMA.md; docs/CATALOG_CONFORMANCE_DECISION.md section 3"
+radius_3xl,UNRESOLVED,UNRESOLVED,UNRESOLVED,"BLOCKED: MISSING OWNER DECISION - catalog conformance decision defers whether this Schema/runtime token remains", "docs/THEME_SCHEMA.md; docs/CATALOG_CONFORMANCE_DECISION.md section 3"
+radius_4xl,UNRESOLVED,UNRESOLVED,UNRESOLVED,"BLOCKED: MISSING OWNER DECISION - catalog conformance decision defers whether this Schema/runtime token remains", "docs/THEME_SCHEMA.md; docs/CATALOG_CONFORMANCE_DECISION.md section 3"
+radius_search_input,NONE,"2px stored special token; not a derivation",Stored input,Explicitly stated,"docs/THEME_TOKEN_CATALOG.md section 5; docs/THEME_SCHEMA.md"
+radius_round,NONE,"9999px stored special token; not a derivation",Stored input,Explicitly stated,"docs/THEME_TOKEN_CATALOG.md section 5; docs/THEME_SCHEMA.md"

@@ -1,0 +1,33 @@
+{
+  "artifact_status": "BLOCKED: MISSING OWNER DECISION",
+  "purpose": "Shared Admin/Public conformance fixture set; no fixture payload is generated until a complete canonical schema/default object and unresolved mappings are approved.",
+  "source_revisions": {
+    "admin": "UNRESOLVED - record exact source revision when executed",
+    "public": "UNRESOLVED - corrected public source revision is not supplied in the accepted evidence"
+  },
+  "fixtures": [],
+  "blocked_cases": [
+    {
+      "case": "canonical_default",
+      "missing": "A complete owner-approved canonical default object and pinned Admin/Public catalog revisions."
+    },
+    {
+      "case": "canonical_valid_and_invalid_payloads",
+      "missing": "Complete schema, typography/motion mapping, registry references, accepted parser grammar, and expected normalization results."
+    },
+    {
+      "case": "public_render_equivalence",
+      "missing": "Pinned corrected Public source plus owner-approved expected semantic variables/render assertions."
+    }
+  ],
+  "explicit_non_inference": "No Theme payload, token value, or expected rendering has been fabricated.",
+  "sources": [
+    "docs/CATALOG_CONFORMANCE_DECISION.md",
+    "docs/OWNER DECISION DOCUMENT.md",
+    "docs/THEME_SCHEMA.md",
+    "THEME_CONTRACT_ALIGNMENT.md",
+    "THEME_CONTRACT_RECONCILIATION.md",
+    "THEME_CONTRACT_PARITY_VERIFICATION.md",
+    "docs/DTO_008_CORRECTION_VALIDATION.md"
+  ]
+}

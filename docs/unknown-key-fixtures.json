@@ -1,0 +1,52 @@
+{
+  "artifact_status": "GENERATED - TCC-009 EXAMPLES AND OUTCOMES ONLY",
+  "fixtures": [
+    {
+      "id": "reject_unknown_root_on_canonical_write",
+      "input_example": { "randomField": "value" },
+      "expected_write_result": "Reject with validation error; unknown key is not written into canonical Theme record.",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-009"
+    },
+    {
+      "id": "preserve_and_quarantine_deprecated_nested_color",
+      "input_path": "colors.primary",
+      "input_value": "UNSPECIFIED - no stored value supplied by TCC-009",
+      "expected_existing_record_action": "Preserve original source and quarantine; do not promote into canonical DTO or silently project away.",
+      "expected_canonical_write_action": "Reject deprecated key/shape unless a catalog-approved mapping and explicit migration authorization exist.",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-009"
+    },
+    {
+      "id": "preserve_and_quarantine_deprecated_font_display",
+      "input_path": "font_display",
+      "input_value": "UNSPECIFIED - no stored value supplied by TCC-009",
+      "expected_existing_record_action": "Preserve original source and quarantine; do not promote into canonical DTO or silently project away.",
+      "expected_canonical_write_action": "Reject deprecated key unless a catalog-approved mapping and explicit migration authorization exist.",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-009"
+    },
+    {
+      "id": "preserve_and_quarantine_deprecated_font_body",
+      "input_path": "font_body",
+      "input_value": "UNSPECIFIED - no stored value supplied by TCC-009",
+      "expected_existing_record_action": "Preserve original source and quarantine; do not promote into canonical DTO or silently project away.",
+      "expected_canonical_write_action": "Reject deprecated key unless a catalog-approved mapping and explicit migration authorization exist.",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-009"
+    },
+    {
+      "id": "preserve_known_hidden_canonical_field",
+      "input": "UNSPECIFIED - TCC-009 states known hidden/optional fields are preserved and validated but supplies no named fixture value.",
+      "expected_existing_record_action": "Preserve and validate according to the catalog; hidden does not mean disposable or unknown.",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-009"
+    },
+    {
+      "id": "unknown_key_inside_unenumerated_map",
+      "input": "UNSPECIFIED - TCC-009 says extensible namespaces must be explicitly enumerated but supplies no namespace example.",
+      "expected_write_result": "Do not accept arbitrary entries by default; exact nested-key fixture awaits the enumerated namespace schema.",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-009"
+    }
+  ],
+  "invariants": [
+    "Never read an unknown field, discard it, save a projection, and lose the original information without explicit authorized migration.",
+    "Existing unknown/deprecated source remains preserved and is not promoted into the canonical DTO.",
+    "Runtime may ignore unknown keys for rendering while retaining the source and exposing diagnostics when possible."
+  ]
+}

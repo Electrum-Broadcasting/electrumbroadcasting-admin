@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { loadMergedTheme } from "@/lib/themes/loadTheme";
-import { createDefaultLovableTheme } from "@/src/lib/lovable-theme";
-import { validateTheme } from "@/lib/themes/validateTheme";
+import { createDefaultLovableTheme, normalizeThemeForIngestion } from "@/src/lib/lovable-theme";
+import { validateTheme, validateThemeForPublish } from "@/lib/themes/validateTheme";
 import {
   THEME_WRITE_TIMEOUT_MS,
   ThemeWriteError,
@@ -184,7 +184,13 @@ export function useThemeState(
 
   async function saveDraft() {
     if (!protection?.ready || !protection.adapter.canStart("draft-theme")) return;
-    const submitted = structuredClone(localDraftTheme);
+    const submittedBeforeSave = structuredClone(localDraftTheme);
+    const normalization = normalizeThemeForIngestion(localDraftTheme);
+    if (!normalization) {
+      toast.error("Theme cannot be saved because its canonical DTO is invalid.");
+      return;
+    }
+    const submitted = normalization.theme as unknown as ThemeObject;
     const validationError = validateTheme(submitted);
     if (validationError) {
       toast.error(`Theme cannot be saved: ${validationError}`);
@@ -198,8 +204,14 @@ export function useThemeState(
       } else {
         await sendTheme({ draft_theme: submitted }, "Failed to save draft");
       }
+      const current = currentDraftRef.current;
+      const changedWhileSaving = !themesMatch(current, submittedBeforeSave);
+      if (!changedWhileSaving) setLocalDraftTheme(submitted);
       setSavedDraftTheme(submitted);
-      protection.adapter.confirmDraft(submitted, currentDraftRef.current);
+      protection.adapter.confirmDraft(submitted, changedWhileSaving ? current : submitted);
+      if (normalization.adjustedColorKeys.length) {
+        toast.warning(`Gamut mapping adjusted chroma for ${normalization.adjustedColorKeys.join(", ")}.`);
+      }
       toast.success("Draft theme saved");
     } catch (error) {
       protection.adapter.failDraft(
@@ -218,8 +230,14 @@ export function useThemeState(
     if (!protection?.ready || !protection.adapter.canStart("draft-theme") ||
         !protection.adapter.canStart("publication") ||
         (isGlobal && !protection.adapter.canStart("logo-association"))) return;
-    const submitted = structuredClone(localDraftTheme);
-    const validationError = validateTheme(submitted);
+    const submittedBeforePublish = structuredClone(localDraftTheme);
+    const normalization = normalizeThemeForIngestion(localDraftTheme);
+    if (!normalization) {
+      toast.error("Theme cannot be published because its canonical DTO is invalid.");
+      return;
+    }
+    const submitted = normalization.theme as unknown as ThemeObject;
+    const validationError = validateThemeForPublish(submitted);
     if (validationError) {
       toast.error(`Theme cannot be published: ${validationError}`);
       return;
@@ -236,9 +254,12 @@ export function useThemeState(
           "Failed to publish theme"
         );
       }
+      const current = currentDraftRef.current;
+      const changedWhilePublishing = !themesMatch(current, submittedBeforePublish);
+      if (!changedWhilePublishing) setLocalDraftTheme(submitted);
       setSavedPublishedTheme(submitted);
       setSavedDraftTheme(isGlobal ? submitted : null);
-      protection.adapter.confirmPublish(submitted, currentDraftRef.current, {
+      protection.adapter.confirmPublish(submitted, changedWhilePublishing ? current : submitted, {
         draftCleared: !isGlobal,
         logoAssociation: isGlobal
           ? {
@@ -247,6 +268,9 @@ export function useThemeState(
             }
           : undefined,
       });
+      if (normalization.adjustedColorKeys.length) {
+        toast.warning(`Gamut mapping adjusted chroma for ${normalization.adjustedColorKeys.join(", ")}.`);
+      }
       toast.success("Theme published");
     } catch (error) {
       const outcome = error instanceof ThemeWriteError ? error.outcome : "unconfirmed";
@@ -263,9 +287,7 @@ export function useThemeState(
 
   async function restoreDefaults() {
     if (!protection?.ready || !protection.adapter.canStart("draft-theme")) return;
-    const defaultDraft = isGlobal
-      ? createDefaultLovableTheme()
-      : loadMergedTheme(globalTheme) as ThemeObject;
+    const defaultDraft = createDefaultLovableTheme() as ThemeObject;
     const validationError = validateTheme(defaultDraft);
     if (validationError) {
       toast.error(`Defaults cannot be restored: ${validationError}`);

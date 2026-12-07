@@ -1,0 +1,121 @@
+{
+  "artifact_status": "PARTIAL - IDS AND APPROVAL STATUS INCOMPLETE",
+  "registry": [
+    {
+      "id": "UNRESOLVED",
+      "family": "Syne",
+      "role": "Display",
+      "status": "Active family stated by TCC-002; registry approval status unresolved",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-002; docs/THEME_TOKEN_CATALOG.md section 3",
+      "css_stack": "UNRESOLVED",
+      "provider_source": "UNRESOLVED"
+    },
+    {
+      "id": "UNRESOLVED",
+      "family": "Manrope",
+      "role": "Body",
+      "status": "Active family stated by TCC-002; registry approval status unresolved",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-002; docs/THEME_TOKEN_CATALOG.md section 3",
+      "css_stack": "UNRESOLVED",
+      "provider_source": "UNRESOLVED"
+    },
+    {
+      "id": "UNRESOLVED",
+      "family": "Cormorant Garamond",
+      "role": "Serif",
+      "status": "Active family stated by TCC-002; registry approval status unresolved",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-002; docs/THEME_TOKEN_CATALOG.md section 3",
+      "css_stack": "UNRESOLVED",
+      "provider_source": "UNRESOLVED"
+    },
+    {
+      "id": "UNRESOLVED",
+      "family": "Clash Display",
+      "role": "Display alternative",
+      "status": "UNRESOLVED - TCC-002 lists as alternative; does not say selectable/approved",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-002"
+    },
+    {
+      "id": "UNRESOLVED",
+      "family": "Cinzel",
+      "role": "Display alternative",
+      "status": "UNRESOLVED - TCC-002 lists as alternative; does not say selectable/approved",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-002"
+    },
+    {
+      "id": "UNRESOLVED",
+      "family": "Inter",
+      "role": "Body alternative",
+      "status": "UNRESOLVED - TCC-002 lists as alternative; does not say selectable/approved",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-002"
+    },
+    {
+      "id": "UNRESOLVED",
+      "family": "Plus Jakarta Sans",
+      "role": "Body alternative",
+      "status": "UNRESOLVED - TCC-002 lists as alternative; does not say selectable/approved",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-002"
+    },
+    {
+      "id": "UNRESOLVED",
+      "family": "Spectral",
+      "role": "Serif alternative",
+      "status": "UNRESOLVED - TCC-002 lists as alternative; does not say selectable/approved",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-002"
+    },
+    {
+      "id": "UNRESOLVED",
+      "family": "EB Garamond",
+      "role": "Serif alternative",
+      "status": "UNRESOLVED - TCC-002 lists as alternative; does not say selectable/approved",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-002"
+    },
+    {
+      "id": "UNRESOLVED",
+      "family": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+      "role": "Additional monospace stack for data charts and coordinates",
+      "status": "Active application stack stated by TCC-002; Theme selection status unresolved",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-002"
+    },
+    {
+      "id": "UNRESOLVED",
+      "family": "JetBrains Mono",
+      "role": "Monospace alternative",
+      "status": "UNRESOLVED - TCC-002 lists as alternative; does not say selectable/approved",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-002"
+    },
+    {
+      "id": "UNRESOLVED",
+      "family": "Space Mono",
+      "role": "Monospace alternative",
+      "status": "UNRESOLVED - TCC-002 lists as alternative; does not say selectable/approved",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-002"
+    },
+    {
+      "id": "UNRESOLVED",
+      "family": "system-ui, -apple-system, sans-serif",
+      "role": "System fallback stack for server error/recovery pages",
+      "status": "Active fallback stack stated by TCC-002; Theme selection status unresolved",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-002"
+    },
+    {
+      "id": "UNRESOLVED",
+      "family": "Segoe UI / SF Pro",
+      "role": "System fallback alternative",
+      "status": "UNRESOLVED - TCC-002 lists as alternative; does not say selectable/approved",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-002"
+    },
+    {
+      "id": "UNRESOLVED",
+      "family": "Roboto",
+      "role": "System fallback alternative",
+      "status": "UNRESOLVED - TCC-002 lists as alternative; does not say selectable/approved",
+      "source": "docs/OWNER DECISION DOCUMENT.md TCC-002"
+    }
+  ],
+  "unresolved": [
+    "BLOCKED: MISSING OWNER DECISION - Stable registry IDs.",
+    "BLOCKED: MISSING OWNER DECISION - Whether alternatives are approved Theme choices or informational only.",
+    "BLOCKED: MISSING OWNER DECISION - Canonical CSS stacks, font source/provider, loading and fallback behavior."
+  ]
+}

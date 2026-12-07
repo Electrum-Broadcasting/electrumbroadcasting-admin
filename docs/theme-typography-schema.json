@@ -1,0 +1,40 @@
+{
+  "artifact_status": "BLOCKED: MISSING OWNER DECISION",
+  "canonical_paths_explicit_in_theme_schema": [
+    "typography.families.display",
+    "typography.families.body",
+    "typography.families.serif",
+    "typography.loaded_weights",
+    "typography.body",
+    "typography.home_hero_h1_1280",
+    "typography.home_h2",
+    "typography.explore_h1",
+    "typography.explore_tagline",
+    "typography.header_brand",
+    "typography.header_nav",
+    "typography.header_global_nav",
+    "typography.search_input_large"
+  ],
+  "catalog_style_ids_without_inferred_mapping": [
+    "home_hero_h1",
+    "explore_h1",
+    "section_h2",
+    "card_title_h3",
+    "explore_tagline",
+    "story_body",
+    "body",
+    "body_small",
+    "header_brand",
+    "nav_link",
+    "hud_meta_caps",
+    "search_input_lg"
+  ],
+  "mappings": "UNRESOLVED",
+  "unresolved": [
+    "BLOCKED: MISSING OWNER DECISION - Map each catalog style ID to a canonical persisted path or explicitly identify it as non-persisted/component-only.",
+    "BLOCKED: MISSING OWNER DECISION - Define exact style-block properties, types, units, responsive representation, requiredness, and defaults.",
+    "BLOCKED: MISSING OWNER DECISION - Define family and loaded-weight references by stable registry ID.",
+    "No exact-name correspondence is treated as an approved mapping because the accepted reconciliation described such names as possible matches, not a confirmed crosswalk."
+  ],
+  "sources": ["docs/THEME_SCHEMA.md", "docs/THEME_TOKEN_CATALOG.md section 3", "docs/OWNER DECISION DOCUMENT.md TCC-002/TCC-003", "docs/THEME_CONTRACT_RECONCILIATION.md"]
+}

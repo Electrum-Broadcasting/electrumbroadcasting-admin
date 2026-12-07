@@ -42,9 +42,7 @@ export const adminTables: AdminTablesMap = {
     titleField: "city_id",
     fields: [
       { name: "id", label: "ID", type: "text", readOnly: true },
-      { name: "city_id", label: "City ID", type: "text" },
-      { name: "draft_theme", label: "Draft Theme", type: "json" },
-      { name: "published_theme", label: "Published Theme", type: "json" }
+      { name: "city_id", label: "City ID", type: "text", readOnly: true }
     ]
   },
 

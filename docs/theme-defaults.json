@@ -1,0 +1,61 @@
+{
+  "artifact_status": "PARTIAL - EXPLICIT CATALOG VALUES ONLY",
+  "warning": "This is not a complete canonical Theme object. Missing fields are not inferred. Values below are copied verbatim from catalog default tables; conflicting classification or placement remains unresolved.",
+  "catalog_color_defaults": {
+    "background": "oklch(0.13 0.02 240)",
+    "foreground": "oklch(0.96 0.01 90)",
+    "primary": "oklch(0.82 0.13 85)",
+    "primary_foreground": "oklch(0.15 0.02 240)",
+    "secondary": "oklch(0.22 0.02 240)",
+    "secondary_foreground": "oklch(0.96 0.01 90)",
+    "accent": "oklch(0.82 0.13 85)",
+    "accent_foreground": "oklch(0.15 0.02 240)",
+    "destructive": "oklch(0.60 0.20 27)",
+    "destructive_foreground": "oklch(0.98 0.00 0)",
+    "card": "oklch(0.17 0.02 240)",
+    "card_foreground": "oklch(0.96 0.01 90)",
+    "popover": "oklch(0.17 0.02 240)",
+    "popover_foreground": "oklch(0.96 0.01 90)",
+    "muted": "oklch(0.22 0.02 240)",
+    "muted_foreground": "oklch(0.72 0.02 240)",
+    "border": "oklch(1.00 0.00 0 / 0.12)",
+    "input": "oklch(1.00 0.00 0 / 0.15)",
+    "ring": "oklch(0.82 0.13 85)",
+    "ink": "oklch(0.13 0.02 240)",
+    "gold": "oklch(0.82 0.13 85)",
+    "gold_glow": "oklch(0.90 0.10 90)",
+    "museum_warm": "oklch(0.78 0.11 70 / 0.16)",
+    "header_solid": "oklch(0.09 0.005 250 / 0.96)",
+    "search_surface": "oklch(0.18 0.01 220)",
+    "search_text": "oklch(0.96 0.01 90)",
+    "search_muted": "oklch(0.76 0.015 220)",
+    "search_edge": "oklch(0.65 0.065 195)",
+    "search_grid": "oklch(0.65 0.065 195 / 0.07)",
+    "search_focus": "oklch(0.82 0.13 85)"
+  },
+  "catalog_radius_values": {
+    "radius_base": "0.25rem",
+    "radius_sm": "calc(var(--radius) - 2px)",
+    "radius_md": "var(--radius)",
+    "radius_lg": "calc(var(--radius) + 4px)",
+    "radius_search_input": "2px",
+    "radius_round": "9999px"
+  },
+  "catalog_font_families": {
+    "display_active_family": "Syne",
+    "body_active_family": "Manrope",
+    "serif_active_family": "Cormorant Garamond"
+  },
+  "unresolved": [
+    "No defaults are supplied for every Schema color (including chart/sidebar groups); do not infer values.",
+    "No canonical structured typography default object is emitted because style paths and members are not mapped.",
+    "No motion defaults are emitted here because TCC-007 and catalog/Schema motion keys conflict.",
+    "No complete defaults exist for optional assets, iconography, dark overrides, or all optional fields.",
+    "Catalog percent-style examples elsewhere conflict with the decimal values copied here. Preserve source notation; no conversion is performed."
+  ],
+  "sources": [
+    "docs/THEME_TOKEN_CATALOG.md sections 2, 3, 5",
+    "docs/OWNER DECISION DOCUMENT.md TCC-002, TCC-003, TCC-004, TCC-007",
+    "docs/THEME_SCHEMA.md"
+  ]
+}

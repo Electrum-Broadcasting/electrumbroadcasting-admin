@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "theme-contract.schema.json",
+  "title": "Electrum Theme Contract (partial, non-validating)",
+  "$comment": "BLOCKED: MISSING OWNER DECISION. This artifact records only explicitly named paths. It MUST NOT be used to validate or authorize Theme writes until all x-unresolved entries are resolved and the full schema is generated.",
+  "x-artifact-status": "PARTIAL - NOT IMPLEMENTATION READY",
+  "$defs": {
+    "explicitlyNamedRootColorPaths": {
+      "type": "object",
+      "description": "Known root color path inventory only. No requiredness or complete color grammar is asserted here.",
+      "properties": {
+        "background": { "type": "string" },
+        "foreground": { "type": "string" },
+        "primary": { "type": "string" },
+        "primary_foreground": { "type": "string" },
+        "secondary": { "type": "string" },
+        "secondary_foreground": { "type": "string" },
+        "accent": { "type": "string" },
+        "accent_foreground": { "type": "string" },
+        "destructive": { "type": "string" },
+        "destructive_foreground": { "type": "string" },
+        "ink": { "type": "string" },
+        "gold": { "type": "string" },
+        "gold_glow": { "type": "string" },
+        "card": { "type": "string" },
+        "card_foreground": { "type": "string" },
+        "popover": { "type": "string" },
+        "popover_foreground": { "type": "string" },
+        "muted": { "type": "string" },
+        "muted_foreground": { "type": "string" },
+        "header_solid": { "type": "string" },
+        "museum_warm": { "type": "string" },
+        "border": { "type": "string" },
+        "input": { "type": "string" },
+        "ring": { "type": "string" },
+        "chart_1": { "type": "string" },
+        "chart_2": { "type": "string" },
+        "chart_3": { "type": "string" },
+        "chart_4": { "type": "string" },
+        "chart_5": { "type": "string" },
+        "sidebar": { "type": "string" },
+        "sidebar_foreground": { "type": "string" },
+        "sidebar_primary": { "type": "string" },
+        "sidebar_primary_foreground": { "type": "string" },
+        "sidebar_accent": { "type": "string" },
+        "sidebar_accent_foreground": { "type": "string" },
+        "sidebar_border": { "type": "string" },
+        "sidebar_ring": { "type": "string" }
+      },
+      "x-unresolved": [
+        "BLOCKED: MISSING OWNER DECISION - Per-token stored/derived/runtime class and editability where catalog, Schema, and Owner Decision Document conflict.",
+        "BLOCKED: MISSING OWNER DECISION - Exact accepted decimal OKLCH grammar and bounds as a machine-checkable format; do not infer a regex from prose.",
+        "BLOCKED: MISSING OWNER DECISION - Requiredness and optionality for every member.",
+        "BLOCKED: MISSING OWNER DECISION - Full nested typography, motion, dark, asset, iconography, shadow, and radius property schemas.",
+        "BLOCKED: MISSING OWNER DECISION - Motion key set and paths: TCC-007 differs from Theme Schema and catalog."
+      ]
+    }
+  },
+  "x-explicitlyNamedRootPaths": {
+    "radius_base": "Theme Schema and catalog name this root path; value constraints are recorded in the catalog decisions but exact full schema status remains unresolved.",
+    "radius_round": "Theme Schema names this stored root path.",
+    "radius_search_input": "Theme Schema names this stored hidden root path.",
+    "shadow_museum_tile": "Theme Schema names this optional root path.",
+    "shadow_search_input": "Theme Schema names this optional root path."
+  },
+  "x-unresolved": [
+    "No top-level validation schema is emitted because the full required field placement and object members are not settled.",
+    "Do not treat this partial inventory as a canonical write schema.",
+    "The JSON Schema fragment intentionally has no required list and no additionalProperties rule applied to the full DTO. TCC-009 rejects unknown canonical writes, but the complete known nested-key inventories are not established here."
+  ],
+  "x-sources": [
+    "docs/THEME_SCHEMA.md",
+    "docs/THEME_TOKEN_CATALOG.md",
+    "docs/CATALOG_CONFORMANCE_DECISION.md",
+    "docs/OWNER DECISION DOCUMENT.md",
+    "THEME_CONTRACT_ALIGNMENT.md",
+    "THEME_CONTRACT_RECONCILIATION.md"
+  ]
+}

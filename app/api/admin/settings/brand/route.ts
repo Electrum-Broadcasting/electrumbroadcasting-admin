@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getAdminContext } from "@/lib/admin/context";
 import { logAdminAction } from "@/lib/admin/logging";
-import { validateTheme } from "@/lib/themes/validateTheme";
+import { validateTheme, validateThemeForPublish } from "@/lib/themes/validateTheme";
+import { normalizeThemeForIngestion } from "@/src/lib/lovable-theme";
 
 function isThemeObject(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -76,6 +77,7 @@ export async function PATCH(request: NextRequest) {
     let rowId: string | null = null;
     let actionName: string;
     let updatedFields: Record<string, unknown>;
+    const adjustedColors = new Set<string>();
 
     if (action === "save_draft") {
       if (!isThemeObject(payload.theme_json)) {
@@ -83,8 +85,15 @@ export async function PATCH(request: NextRequest) {
       }
       const validationError = validateTheme(payload.theme_json);
       if (validationError) {
-        return NextResponse.json({ error: validationError }, { status: 400 });
+        const unprocessable = validationError.includes("contrast") || validationError.includes("lightness must");
+        return NextResponse.json({ error: validationError }, { status: unprocessable ? 422 : 400 });
       }
+      const normalized = normalizeThemeForIngestion(payload.theme_json);
+      if (!normalized) return NextResponse.json({ error: "Theme normalization failed" }, { status: 400 });
+      payload.theme_json = normalized.theme;
+      normalized.adjustedColorKeys.forEach((key) => adjustedColors.add(key));
+      const normalizedError = validateTheme(payload.theme_json);
+      if (normalizedError) return NextResponse.json({ error: normalizedError }, { status: 400 });
       const { data, error } = await supabase
         .from("global_brand_settings")
         .update({
@@ -116,7 +125,18 @@ export async function PATCH(request: NextRequest) {
       }
       const validationError = validateTheme(payload.theme_json);
       if (validationError) {
-        return NextResponse.json({ error: validationError }, { status: 400 });
+        const unprocessable = validationError.includes("contrast") || validationError.includes("lightness must");
+        return NextResponse.json({ error: validationError }, { status: unprocessable ? 422 : 400 });
+      }
+      const normalized = normalizeThemeForIngestion(payload.theme_json);
+      if (!normalized) return NextResponse.json({ error: "Theme normalization failed" }, { status: 400 });
+      payload.theme_json = normalized.theme;
+      normalized.adjustedColorKeys.forEach((key) => adjustedColors.add(key));
+      const normalizedError = validateTheme(payload.theme_json);
+      if (normalizedError) return NextResponse.json({ error: normalizedError }, { status: 400 });
+      const publishError = validateThemeForPublish(payload.theme_json);
+      if (publishError) {
+        return NextResponse.json({ error: publishError }, { status: 422 });
       }
       const { data, error } = await supabase
         .from("global_brand_settings")
@@ -193,7 +213,12 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({
+      success: true,
+      advisories: adjustedColors.size
+        ? [`sRGB gamut mapping reduced chroma for: ${[...adjustedColors].join(", ")}.`]
+        : [],
+    });
   } catch (error) {
     console.error("Global brand settings update failed:", error);
     return NextResponse.json(

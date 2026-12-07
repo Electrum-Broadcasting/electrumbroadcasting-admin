@@ -1,0 +1,45 @@
+{
+  "artifact_status": "PARTIAL - EXACT ALLOWLIST NOT PROVIDED",
+  "asset_classes": [
+    "Global Logo",
+    "Global Crest",
+    "Global Favicon",
+    "City Logo",
+    "City Crest",
+    "Theme Illustrations",
+    "Approved Theme Media"
+  ],
+  "owner": "Electrum-managed storage, city assets, or branding assets; authoritative storage named media_assets",
+  "allowed_locations": [
+    "Electrum-controlled HTTPS locations",
+    "Supabase storage",
+    "Electrum-managed CDN",
+    "Approved future city asset buckets"
+  ],
+  "disallowed_locations": [
+    "Arbitrary third-party URLs",
+    "User-defined external CDNs",
+    "HTTP URLs",
+    "Data URLs",
+    "Blob URLs",
+    "Temporary development URLs"
+  ],
+  "ownership_verification": [
+    "Asset must exist.",
+    "Asset must be reachable.",
+    "Asset must belong to Electrum storage."
+  ],
+  "city_logo_workflow": [
+    "CITY_ADMIN Draft",
+    "CEO / PLATFORM_ADMIN Approval",
+    "Published City Theme"
+  ],
+  "fallback": "If a required asset is unavailable, fall back to approved default branding asset; no broken images or empty containers.",
+  "unresolved": [
+    "BLOCKED: MISSING OWNER DECISION - Exact bucket names and allowed hostnames.",
+    "BLOCKED: MISSING OWNER DECISION - Whether signed URLs are permitted and their validation/expiry rules.",
+    "BLOCKED: MISSING OWNER DECISION - The exact city-ownership predicate and metadata/dimension verification mechanism.",
+    "BLOCKED: MISSING OWNER DECISION - Favicon size-variant representation."
+  ],
+  "source": "docs/OWNER DECISION DOCUMENT.md TCC-008"
+}

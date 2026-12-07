@@ -1,0 +1,128 @@
+{
+  "artifact_status": "PARTIAL - OWNER-LISTED WEIGHTS ONLY",
+  "families": [
+    {
+      "family": "Syne",
+      "weights": [
+        { "weight": 500, "loaded": true, "allowed": true, "source": "TCC-002 loaded; TCC-003 active-family allowed" },
+        { "weight": 700, "loaded": true, "allowed": true, "source": "TCC-002 loaded; TCC-003 active-family allowed" },
+        { "weight": 800, "loaded": true, "allowed": true, "source": "TCC-002 loaded; TCC-003 active-family allowed" }
+      ]
+    },
+    {
+      "family": "Manrope",
+      "weights": [
+        { "weight": 300, "loaded": true, "allowed": true, "source": "TCC-002 loaded; TCC-003 active-family allowed" },
+        { "weight": 400, "loaded": true, "allowed": true, "source": "TCC-002 loaded; TCC-003 active-family allowed" },
+        { "weight": 600, "loaded": true, "allowed": true, "source": "TCC-002 loaded; TCC-003 active-family allowed" }
+      ]
+    },
+    {
+      "family": "Cormorant Garamond",
+      "weights": [
+        { "weight": 500, "style": "normal", "loaded": true, "allowed": true, "source": "TCC-002 loaded; TCC-003 active-family allowed" },
+        { "weight": 600, "style": "normal", "loaded": true, "allowed": true, "source": "TCC-002 loaded; TCC-003 active-family allowed" },
+        { "weight": 500, "style": "italic", "loaded": true, "allowed": true, "source": "TCC-002 loaded; TCC-003 active-family allowed" }
+      ]
+    },
+    {
+      "family": "Clash Display",
+      "weights": [
+        { "weight": 500, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" },
+        { "weight": 600, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" },
+        { "weight": 700, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" }
+      ]
+    },
+    {
+      "family": "Cinzel",
+      "weights": [
+        { "weight": 500, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" },
+        { "weight": 700, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" },
+        { "weight": 800, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" }
+      ]
+    },
+    {
+      "family": "Inter",
+      "weights": [
+        { "weight": 300, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" },
+        { "weight": 400, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" },
+        { "weight": 500, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" },
+        { "weight": 600, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" }
+      ]
+    },
+    {
+      "family": "Plus Jakarta Sans",
+      "weights": [
+        { "weight": 300, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" },
+        { "weight": 400, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" },
+        { "weight": 500, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" },
+        { "weight": 600, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" }
+      ]
+    },
+    {
+      "family": "Spectral",
+      "weights": [
+        { "weight": 400, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" },
+        { "weight": 400, "style": "italic", "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" },
+        { "weight": 600, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" }
+      ]
+    },
+    {
+      "family": "EB Garamond",
+      "weights": [
+        { "weight": 400, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" },
+        { "weight": 400, "style": "italic", "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" },
+        { "weight": 600, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; family approval unresolved" }
+      ]
+    },
+    {
+      "family": "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+      "weights": [
+        { "weight": 400, "loaded": "UNRESOLVED", "allowed": true, "source": "TCC-003 default stack weight" },
+        { "weight": 500, "loaded": "UNRESOLVED", "allowed": true, "source": "TCC-003 default stack weight" }
+      ]
+    },
+    {
+      "family": "JetBrains Mono",
+      "weights": [
+        { "weight": 400, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; alternative approval unresolved" },
+        { "weight": 500, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; alternative approval unresolved" }
+      ]
+    },
+    {
+      "family": "Space Mono",
+      "weights": [
+        { "weight": 400, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; alternative approval unresolved" },
+        { "weight": 700, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; alternative approval unresolved" }
+      ]
+    },
+    {
+      "family": "system-ui",
+      "weights": [
+        { "weight": 400, "loaded": "UNRESOLVED", "allowed": true, "source": "TCC-003 active fallback stack weight" },
+        { "weight": 600, "loaded": "UNRESOLVED", "allowed": true, "source": "TCC-003 active fallback stack weight" }
+      ]
+    },
+    {
+      "family": "Segoe UI / SF Pro",
+      "weights": [
+        { "weight": 400, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; alternative approval unresolved" },
+        { "weight": 600, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; alternative approval unresolved" }
+      ]
+    },
+    {
+      "family": "Roboto",
+      "weights": [
+        { "weight": 400, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; alternative approval unresolved" },
+        { "weight": 500, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; alternative approval unresolved" },
+        { "weight": 700, "loaded": "UNRESOLVED", "allowed": "UNRESOLVED", "source": "TCC-003 recommended budget; alternative approval unresolved" }
+      ]
+    }
+  ],
+  "unresolved": [
+    "Stable family IDs are not supplied.",
+    "TCC-003 labels alternative-family weights as recommended budgets, not loaded fonts or approved selectable weights.",
+    "Provider/file availability and the canonical distinction between allowed and loaded weights are not specified for alternatives."
+  ],
+  "sources": ["docs/OWNER DECISION DOCUMENT.md TCC-002", "docs/OWNER DECISION DOCUMENT.md TCC-003"]
+}

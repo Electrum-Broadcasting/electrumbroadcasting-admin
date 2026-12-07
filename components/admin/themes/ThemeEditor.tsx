@@ -16,44 +16,62 @@ import {
 } from "@/components/admin/protection/ThemeProtection";
 import type { ThemeProtectionAdapter } from "@/lib/protection/themeAdapter";
 import {
-  COLOR_GROUP_LABELS,
-  COLOR_TOKENS,
+  FONT_REGISTRY,
+  STORED_COLOR_KEYS,
   RADIUS_BASE_KEY,
-  TYPE_STYLE_KEYS,
-  type ColorGroup,
+  getThemeContrastFindings,
+  normalizeThemeForIngestion,
+  type FontFamilyId,
 } from "@/src/lib/lovable-theme";
-import { validateTheme } from "@/lib/themes/validateTheme";
+import { validateTheme, validateThemeForPublish } from "@/lib/themes/validateTheme";
 
 type ThemeRecord = Record<string, unknown>;
 type ThemePath = string[];
 
-type EditorField = { key: string; path: ThemePath };
+type EditorField = { key: string; path: ThemePath; fontRole?: "display" | "body" | "serif" };
 type EditorSection = {
   title: string;
   description?: string;
   fields: EditorField[];
 };
 
-const COLOR_GROUPS: ColorGroup[] = ["semantic", "neutral", "utility", "charts", "sidebar"];
 const EDITOR_SECTIONS: EditorSection[] = [
-  ...COLOR_GROUPS.map((group) => ({
-    title: COLOR_GROUP_LABELS[group],
-    fields: COLOR_TOKENS
-      .filter((token) => token.group === group)
-      .map((token) => ({ key: token.key, path: [token.key] })),
-  })),
+  {
+    title: "Stored colors",
+    description: "Only catalog-stored color preferences are editable; derived colors are calculated at runtime.",
+    fields: STORED_COLOR_KEYS.map((key) => ({ key, path: [key] })),
+  },
   {
     title: "Typography",
-    description: "Edit the canonical font families and structured style blocks.",
+    description: "Select an approved family for each typographic role.",
     fields: [
-      { key: "families", path: ["typography", "families"] },
-      ...TYPE_STYLE_KEYS.map((key) => ({ key, path: ["typography", key] })),
+      { key: "display_family_id", path: ["typography", "display_family_id"], fontRole: "display" },
+      { key: "body_family_id", path: ["typography", "body_family_id"], fontRole: "body" },
+      { key: "serif_family_id", path: ["typography", "serif_family_id"], fontRole: "serif" },
     ],
   },
   {
     title: "Radius",
     description: "Only the canonical base radius is editable; other radii remain preserved.",
     fields: [{ key: RADIUS_BASE_KEY, path: [RADIUS_BASE_KEY] }],
+  },
+  {
+    title: "Motion",
+    description: "Set the stored motion preferences; runtime constants remain fixed.",
+    fields: [
+      { key: "auto_rotate_speed_dps", path: ["motion", "auto_rotate_speed_dps"] },
+      { key: "motion_reduced_default", path: ["motion", "motion_reduced_default"] },
+    ],
+  },
+  {
+    title: "Theme assets",
+    description: "City identity assets are separate from content imagery.",
+    fields: [
+      { key: "city_logo_asset_url", path: ["assets", "city_logo_asset_url"] },
+      { key: "city_crest_asset_url", path: ["assets", "city_crest_asset_url"] },
+      { key: "codex_logo_url", path: ["assets", "codex_logo_url"] },
+      { key: "favicon_asset_url", path: ["assets", "favicon_asset_url"] },
+    ],
   },
 ];
 
@@ -68,12 +86,13 @@ function getAtPath(value: ThemeRecord, path: ThemePath): unknown {
 }
 
 function isColorField(key: string) {
-  return COLOR_TOKENS.some((token) => token.key === key);
+  return (STORED_COLOR_KEYS as readonly string[]).includes(key);
 }
 
 function sliderBounds(path: ThemePath, value: number) {
   const key = path[path.length - 1].toLowerCase();
   if (key.includes("radius")) return { min: 0, max: 32, step: 1 };
+  if (key === "auto_rotate_speed_dps") return { min: 0, max: 6, step: 0.1 };
   if (key.includes("opacity") || key.includes("alpha")) {
     return { min: 0, max: 1, step: 0.01 };
   }
@@ -177,6 +196,7 @@ function ThemeValueEditor({
   adapter,
   protectionReady,
   rawResetVersion,
+  fontRole,
 }: {
   label: string;
   value: unknown;
@@ -185,6 +205,7 @@ function ThemeValueEditor({
   adapter: ThemeProtectionAdapter;
   protectionReady: boolean;
   rawResetVersion: number;
+  fontRole?: "display" | "body" | "serif";
 }) {
   if (isColorField(path[path.length - 1])) {
     return (
@@ -194,8 +215,27 @@ function ThemeValueEditor({
           id={`theme-${path.join("-")}`}
           value={typeof value === "string" ? value : ""}
           onChange={(event) => onChange(path, event.target.value)}
-          placeholder="oklch(13% .02 240)"
+          placeholder="oklch(0.13 0.02 240)"
         />
+      </div>
+    );
+  }
+
+  if (fontRole) {
+    const options = Object.entries(FONT_REGISTRY).filter(([, font]) => font.role === fontRole);
+    return (
+      <div className="space-y-2">
+        <Label htmlFor={`theme-${path.join("-")}`} className="capitalize">{label}</Label>
+        <select
+          id={`theme-${path.join("-")}`}
+          value={typeof value === "string" ? value : ""}
+          onChange={(event) => onChange(path, event.target.value as FontFamilyId)}
+          className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+        >
+          {options.map(([id, font]) => (
+            <option key={id} value={id}>{font.family}</option>
+          ))}
+        </select>
       </div>
     );
   }
@@ -347,6 +387,7 @@ export function ThemeEditor({
   persistence,
   subjectLabel,
   themeProtection,
+  canPublish = true,
 }: {
   city: { id: string; name?: string | null };
   draftTheme: unknown;
@@ -355,8 +396,10 @@ export function ThemeEditor({
   persistence?: ThemePersistence;
   subjectLabel?: string;
   themeProtection?: ThemeProtectionHandle;
+  canPublish?: boolean;
 }) {
   const isGlobal = city.id === "global";
+    const visibleEditorSections = isGlobal ? EDITOR_SECTIONS.filter((section) => section.title !== "Theme assets") : EDITOR_SECTIONS;
   const ownProtection = useThemeProtection(
     isGlobal ? "theme:global" : `theme:city:${city.id}`,
     isGlobal,
@@ -394,6 +437,13 @@ export function ThemeEditor({
   }, [localDraftTheme, protection.adapter, protection.ready]);
   const rawInputsReady = protection.ready && initializedRawAdapter === protection.adapter;
   const validationError = validateTheme(localDraftTheme);
+  const publishValidationError = validateThemeForPublish(localDraftTheme);
+  const gamutAdjustedColors = normalizeThemeForIngestion(localDraftTheme)?.adjustedColorKeys ?? [];
+  const contrastWarnings = validationError
+    ? []
+    : getThemeContrastFindings(localDraftTheme as never).filter(
+        (finding) => ["Body text", "Card text", "Muted text"].includes(finding.label) && finding.ratio < 4.5,
+      );
 
   const themeDiff = compareThemes(
     savedDraftTheme ?? localDraftTheme,
@@ -430,24 +480,42 @@ export function ThemeEditor({
             <p className="mt-1 font-mono text-xs">{validationError}</p>
           </div>
         ) : null}
+        {contrastWarnings.length ? (
+          <div role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-950">
+            {contrastWarnings.map((finding) => (
+              <p key={finding.label}>
+                {finding.label}: {finding.ratio.toFixed(2)}:1. Compliant for large display text at 3:1; normal text requires 4.5:1.
+              </p>
+            ))}
+          </div>
+        ) : null}
+        {gamutAdjustedColors.length ? (
+          <p role="status" className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-950">
+            Preview uses the nearest sRGB-compatible chroma for: {gamutAdjustedColors.join(", ")}.
+          </p>
+        ) : null}
+        {publishValidationError && !validationError ? (
+          <p role="alert" className="text-sm text-destructive">{publishValidationError}</p>
+        ) : null}
 
-        {EDITOR_SECTIONS.map((section, index) => {
+        {visibleEditorSections.map((section, index) => {
           return (
             <CollapsibleSection
-              key={section.title}
+                key={section.title}
               title={section.title}
               description={section.description}
               defaultOpen={index < 2}
             >
               {section.fields.length ? (
                 <div className="grid gap-4 md:grid-cols-2">
-                  {section.fields.map(({ key, path }) => (
+                  {section.fields.map(({ key, path, fontRole }) => (
                     <ThemeValueEditor
                       key={path.join(".")}
                       label={key.replaceAll("_", " ")}
                       value={getAtPath(localDraftTheme, path)}
                       path={path}
                       onChange={updateThemePath}
+                      fontRole={fontRole}
                       adapter={protection.adapter}
                       protectionReady={rawInputsReady}
                       rawResetVersion={rawResetVersion}
@@ -513,19 +581,21 @@ export function ThemeEditor({
           >
             Save draft
           </Button>
-          <Button
-            type="button"
-            onClick={publishTheme}
-            disabled={
-              loading ||
-              Boolean(validationError) ||
-              !protection.canStart("draft-theme") ||
-              !protection.canStart("publication") ||
-              (isGlobal && !protection.canStart("logo-association"))
-            }
-          >
-            Publish
-          </Button>
+          {canPublish ? (
+            <Button
+              type="button"
+              onClick={publishTheme}
+              disabled={
+                loading ||
+                Boolean(publishValidationError) ||
+                !protection.canStart("draft-theme") ||
+                !protection.canStart("publication") ||
+                (isGlobal && !protection.canStart("logo-association"))
+              }
+            >
+              Publish
+            </Button>
+          ) : null}
         </div>
         <ThemeProtectionStatus />
       </fieldset>

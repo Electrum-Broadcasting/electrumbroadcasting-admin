@@ -1,200 +1,147 @@
-// Lovable theme catalog: the single source of truth for the public theme shape.
-// Keep this file byte-identical in electrumbroadcasting-city (src/lib) and
-// electrumbroadcasting-admin (lib). Validation, CSS generation, seed data and
-// admin form fields are all derived from the tables below.
+// Electrum Theme contract completion: only these six color tokens are stored.
 
-export type ColorGroup = "semantic" | "neutral" | "utility" | "charts" | "sidebar";
+export const STORED_COLOR_KEYS = [
+  "background",
+  "foreground",
+  "primary",
+  "secondary",
+  "accent",
+  "destructive",
+] as const;
+export type StoredColorKey = (typeof STORED_COLOR_KEYS)[number];
 
-export const COLOR_GROUP_LABELS: Record<ColorGroup, string> = {
-  semantic: "Semantic colors",
-  neutral: "Neutral palette",
-  utility: "Utility",
-  charts: "Chart colors",
-  sidebar: "Sidebar",
+export const DERIVED_COLOR_KEYS = [
+  "primary_foreground",
+  "secondary_foreground",
+  "accent_foreground",
+  "destructive_foreground",
+  "card",
+  "card_foreground",
+  "popover",
+  "popover_foreground",
+  "muted",
+  "muted_foreground",
+  "border",
+  "input",
+  "ring",
+  "gold_glow",
+  "header_solid",
+  "museum_warm",
+  "sidebar",
+  "sidebar_foreground",
+  "sidebar_primary",
+  "sidebar_primary_foreground",
+  "sidebar_accent",
+  "sidebar_accent_foreground",
+  "sidebar_border",
+  "sidebar_ring",
+] as const;
+
+export const RADIUS_BASE_KEY = "radius_base";
+export const RADIUS_DEFAULTS = { radius_base: "0.25rem" } as const;
+
+export const FONT_REGISTRY = {
+  syne: { family: "Syne", role: "display", weights: [500, 700, 800] },
+  "clash-display": { family: "Clash Display", role: "display", weights: [500, 600, 700] },
+  cinzel: { family: "Cinzel", role: "display", weights: [500, 700, 800] },
+  manrope: { family: "Manrope", role: "body", weights: [300, 400, 600] },
+  inter: { family: "Inter", role: "body", weights: [300, 400, 600] },
+  "plus-jakarta-sans": { family: "Plus Jakarta Sans", role: "body", weights: [300, 400, 600] },
+  "cormorant-garamond": { family: "Cormorant Garamond", role: "serif", weights: [500, 600, "500 italic"] },
+  spectral: { family: "Spectral", role: "serif", weights: [400, 600, "400 italic"] },
+  "eb-garamond": { family: "EB Garamond", role: "serif", weights: [400, 600, "400 italic"] },
+} as const;
+export type FontFamilyId = keyof typeof FONT_REGISTRY;
+
+export type TypographyDto = {
+  display_family_id: FontFamilyId;
+  body_family_id: FontFamilyId;
+  serif_family_id: FontFamilyId;
 };
 
-export const COLOR_TOKENS = [
-  { key: "background", group: "semantic", label: "Background", value: "oklch(13% .02 240)" },
-  { key: "foreground", group: "semantic", label: "Foreground", value: "oklch(96% .01 90)" },
-  { key: "primary", group: "semantic", label: "Primary", value: "oklch(82% .13 85)" },
-  { key: "primary_foreground", group: "semantic", label: "Primary foreground", value: "oklch(15% .02 240)" },
-  { key: "secondary", group: "semantic", label: "Secondary", value: "oklch(22% .02 240)" },
-  { key: "secondary_foreground", group: "semantic", label: "Secondary foreground", value: "oklch(96% .01 90)" },
-  { key: "accent", group: "semantic", label: "Accent", value: "oklch(82% .13 85)" },
-  { key: "accent_foreground", group: "semantic", label: "Accent foreground", value: "oklch(15% .02 240)" },
-  { key: "destructive", group: "semantic", label: "Destructive", value: "oklch(60% .2 27)" },
-  { key: "destructive_foreground", group: "semantic", label: "Destructive foreground", value: "oklch(98% 0 0)" },
+export type MotionDto = {
+  auto_rotate_speed_dps: number;
+  motion_reduced_default: boolean;
+};
 
-  { key: "ink", group: "neutral", label: "Ink", value: "oklch(13% .02 240)" },
-  { key: "card", group: "neutral", label: "Card", value: "oklch(17% .02 240)" },
-  { key: "card_foreground", group: "neutral", label: "Card foreground", value: "oklch(96% .01 90)" },
-  { key: "popover", group: "neutral", label: "Popover", value: "oklch(17% .02 240)" },
-  { key: "popover_foreground", group: "neutral", label: "Popover foreground", value: "oklch(96% .01 90)" },
-  { key: "muted", group: "neutral", label: "Muted", value: "oklch(22% .02 240)" },
-  { key: "muted_foreground", group: "neutral", label: "Muted foreground", value: "oklch(72% .02 240)" },
-  { key: "gold", group: "neutral", label: "Gold", value: "oklch(82% .13 85)" },
-  { key: "gold_glow", group: "neutral", label: "Gold glow", value: "oklch(90% .1 90)" },
-  { key: "header_solid", group: "neutral", label: "Header solid", value: "oklch(9% .005 250 / .96)" },
-  { key: "museum_warm", group: "neutral", label: "Museum warm", value: "oklch(78% .11 70 / .16)" },
+export type ThemeAssets = {
+  city_logo_asset_url: string | null;
+  city_crest_asset_url: string | null;
+  codex_logo_url: string | null;
+  favicon_asset_url: string | null;
+};
 
-  { key: "border", group: "utility", label: "Border", value: "oklch(100% 0 0 / .12)" },
-  { key: "input", group: "utility", label: "Input", value: "oklch(100% 0 0 / .15)" },
-  { key: "ring", group: "utility", label: "Ring", value: "oklch(82% .13 85)" },
+export type LovableTheme = Record<StoredColorKey, string> & {
+  radius_base: string;
+  typography: TypographyDto;
+  motion: MotionDto;
+  assets: ThemeAssets;
+};
 
-  { key: "chart_1", group: "charts", label: "Chart 1", value: "oklch(82% .13 85)" },
-  { key: "chart_2", group: "charts", label: "Chart 2", value: "oklch(60% .1 200)" },
-  { key: "chart_3", group: "charts", label: "Chart 3", value: "oklch(50% .05 240)" },
-  { key: "chart_4", group: "charts", label: "Chart 4", value: "oklch(70% .1 60)" },
-  { key: "chart_5", group: "charts", label: "Chart 5", value: "oklch(60% .1 30)" },
-
-  { key: "sidebar", group: "sidebar", label: "Sidebar", value: "oklch(17% .02 240)" },
-  { key: "sidebar_foreground", group: "sidebar", label: "Sidebar foreground", value: "oklch(96% .01 90)" },
-  { key: "sidebar_primary", group: "sidebar", label: "Sidebar primary", value: "oklch(82% .13 85)" },
-  { key: "sidebar_primary_foreground", group: "sidebar", label: "Sidebar primary foreground", value: "oklch(15% .02 240)" },
-  { key: "sidebar_accent", group: "sidebar", label: "Sidebar accent", value: "oklch(22% .02 240)" },
-  { key: "sidebar_accent_foreground", group: "sidebar", label: "Sidebar accent foreground", value: "oklch(96% .01 90)" },
-  { key: "sidebar_border", group: "sidebar", label: "Sidebar border", value: "oklch(100% 0 0 / .12)" },
-  { key: "sidebar_ring", group: "sidebar", label: "Sidebar ring", value: "oklch(82% .13 85)" },
-] as const;
-
-export type ColorKey = (typeof COLOR_TOKENS)[number]["key"];
-
-// radius_base is the only radius edited in the admin UI; the other radii are
-// derived (radius-sm … radius-4xl) or implementation details (round, search input).
-export const RADIUS_BASE_KEY = "radius_base";
-export const HIDDEN_RADIUS_KEYS = ["radius_round", "radius_search_input"] as const;
-export const RADIUS_DEFAULTS = {
-  radius_base: ".25rem",
-  radius_round: "9999px",
-  radius_search_input: "2px",
-} as const;
-
-export const SHADOW_DEFAULTS = {
-  shadow_museum_tile: "0 24px 48px -28px oklch(0% 0 0 / .85)",
-  shadow_search_input: "none",
-} as const;
-export type ShadowKey = keyof typeof SHADOW_DEFAULTS;
-
-export const FONT_FAMILY_KEYS = ["display", "body", "serif"] as const;
-export type FontFamilyKey = (typeof FONT_FAMILY_KEYS)[number];
-
-export const TYPE_STYLE_KEYS = [
-  "body",
-  "home_hero_h1_1280",
-  "home_h2",
-  "explore_h1",
-  "explore_tagline",
-  "header_brand",
-  "header_nav",
-  "header_global_nav",
-  "search_input_large",
-] as const;
-export type TypeStyleKey = (typeof TYPE_STYLE_KEYS)[number];
-
-export interface TypeStyle {
-  family: string;
-  size: string;
-  weight: number;
-  line_height: string;
-  letter_spacing?: string;
-  transform?: string;
-  padding?: string;
-}
-
-export const TYPE_STYLE_REQUIRED_FIELDS = ["family", "size", "weight", "line_height"] as const;
-export const TYPE_STYLE_OPTIONAL_FIELDS = ["letter_spacing", "transform", "padding"] as const;
-
-export interface LovableTypography {
-  families: Record<FontFamilyKey, string>;
-  loaded_weights: Record<string, Array<number | string>>;
-  body: TypeStyle;
-  home_hero_h1_1280: TypeStyle;
-  home_h2: TypeStyle;
-  explore_h1: TypeStyle;
-  explore_tagline: TypeStyle;
-  header_brand: TypeStyle;
-  header_nav: TypeStyle;
-  header_global_nav: TypeStyle;
-  search_input_large: TypeStyle;
-}
-
-export const MOTION_TEXT_KEYS = [
-  "header_background",
-  "nav_link_hover",
-  "hotspot_ping",
-  "search_pulse",
-  "story_image_hover",
-  "reduced_motion",
-] as const;
-export const MOTION_NUMBER_KEYS = [
-  "panorama_auto_rotate_deg_per_sec",
-  "panorama_pitch_limit_deg",
-] as const;
-export type MotionTextKey = (typeof MOTION_TEXT_KEYS)[number];
-export type MotionNumberKey = (typeof MOTION_NUMBER_KEYS)[number];
-export type LovableMotion = Record<MotionTextKey, string> & Record<MotionNumberKey, number>;
-
-export type LovableColors = Record<ColorKey, string>;
-
-export type LovableTheme = LovableColors & {
+export type RuntimeTheme = {
+  colors: Record<string, string>;
   radius_base: string;
   radius_round: string;
-  radius_search_input: string;
-  shadow_museum_tile?: string;
-  shadow_search_input?: string;
-  typography: LovableTypography;
-  motion: LovableMotion;
-  iconography: string | null;
-  crest_asset_url: string | null;
-  favicon_asset_url: string | null;
-  dark: Partial<LovableColors>;
+  radius_sm: string;
+  radius_md: string;
+  radius_lg: string;
+  radius_xl: string;
+  radius_none: string;
+  typography: Record<string, { family: string; size: string; mobileSize: string; weight: number; line_height: string; letter_spacing: string; transform: string; font_style: "normal" | "italic" }>;
+  assets: ThemeAssets;
+  motion: {
+    effective_auto_rotate_speed: number;
+    transition_duration_camera: number;
+    transition_easing_camera: string;
+    hotspot_ping_state: string;
+    header_transition_duration: string;
+    search_pulse_duration: string;
+    drag_yaw_sensitivity: number;
+    drag_pitch_sensitivity: number;
+    pitch_limit_min: number;
+    pitch_limit_max: number;
+    orbit_nudge_yaw_step: number;
+    orbit_nudge_pitch_step: number;
+    keyboard_nudge_yaw_step: number;
+    keyboard_nudge_pitch_step: number;
+    nav_link_hover_duration: string;
+    story_hero_zoom_duration: string;
+    portal_peek_dwell_ms: number;
+    portal_peek_fade_ms: number;
+    portal_peek_loop_ms: number;
+    max_animation_frame_dt: number;
+  };
+  viewport: { desktop_horizon_percent: number; mobile_horizon_percent: number; culling_buffer_px: number };
 };
 
-export const DEFAULT_TYPOGRAPHY: LovableTypography = {
-  families: {
-    display: "Syne, sans-serif",
-    body: "Manrope, sans-serif",
-    serif: "\"Cormorant Garamond\", Georgia, serif",
-  },
-  loaded_weights: {
-    Syne: [500, 700, 800],
-    Manrope: [300, 400, 600],
-    "Cormorant Garamond": ["500", "600", "500 italic"],
-  },
-  body: { family: "Manrope", size: "16px", weight: 400, line_height: "24px", letter_spacing: "normal" },
-  home_hero_h1_1280: { family: "Syne", size: "166.4px", weight: 800, line_height: "141.44px", letter_spacing: "-4.16px" },
-  home_h2: { family: "Syne", size: "60px", weight: 700, line_height: "75px" },
-  explore_h1: { family: "Syne", size: "72px", weight: 700, line_height: "72px", letter_spacing: "8.64px", transform: "uppercase" },
-  explore_tagline: { family: "Cormorant Garamond", size: "30px", weight: 400, line_height: "36px" },
-  header_brand: { family: "Syne", size: "14px", weight: 700, line_height: "20px", letter_spacing: "4.2px", transform: "uppercase" },
-  header_nav: { family: "Manrope", size: "14px", weight: 400, line_height: "20px" },
-  header_global_nav: { family: "Manrope", size: "12px", weight: 400, line_height: "16px", letter_spacing: "2.4px", transform: "uppercase" },
-  search_input_large: { family: "Manrope", size: "18px", weight: 400, line_height: "28px", padding: "4px 96px 4px 44px" },
+export const DEFAULT_TYPOGRAPHY: TypographyDto = {
+  display_family_id: "syne",
+  body_family_id: "manrope",
+  serif_family_id: "cormorant-garamond",
 };
 
-export const DEFAULT_MOTION: LovableMotion = {
-  header_background: "background-color 0.4s, border-color 0.4s",
-  nav_link_hover: "color 0.15s cubic-bezier(0.4, 0, 0.2, 1)",
-  hotspot_ping: "ping-ring 2.4s ease-out infinite (scale 1 to 2.6, opacity .7 to 0)",
-  search_pulse: "search-pulse 400ms ease-out 1",
-  panorama_auto_rotate_deg_per_sec: 3,
-  panorama_pitch_limit_deg: 14,
-  story_image_hover: "scale-105, duration 700ms",
-  reduced_motion: "ping disabled, header transition none, search pulse 1ms, smooth scroll off, auto-rotate disabled",
+export const DEFAULT_MOTION: MotionDto = {
+  auto_rotate_speed_dps: 3,
+  motion_reduced_default: false,
 };
 
 function buildDefaultTheme(): LovableTheme {
-  const colors = Object.fromEntries(COLOR_TOKENS.map((token) => [token.key, token.value])) as LovableColors;
   return {
-    ...colors,
-    ...RADIUS_DEFAULTS,
-    ...SHADOW_DEFAULTS,
-    typography: structuredClone(DEFAULT_TYPOGRAPHY),
+    background: "oklch(0.13 0.02 240)",
+    foreground: "oklch(0.96 0.01 90)",
+    primary: "oklch(0.82 0.13 85)",
+    secondary: "oklch(0.22 0.02 240)",
+    accent: "oklch(0.82 0.13 85)",
+    destructive: "oklch(0.60 0.20 27)",
+    radius_base: RADIUS_DEFAULTS.radius_base,
+    typography: { ...DEFAULT_TYPOGRAPHY },
     motion: { ...DEFAULT_MOTION },
-    iconography: null,
-    crest_asset_url: null,
-    favicon_asset_url: null,
-    dark: {},
+    assets: {
+      city_logo_asset_url: null,
+      city_crest_asset_url: null,
+      codex_logo_url: null,
+      favicon_asset_url: null,
+    },
   };
 }
 
@@ -212,7 +159,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const OKLCH_PATTERN = /^oklch\(\s*[\d.]+%?\s+[\d.]+%?\s+[\d.]+(?:deg)?\s*(?:\/\s*[\d.]+%?\s*)?\)$/i;
+const OKLCH_PATTERN = /^oklch\(\s*\d+(?:\.\d+)?\s+\d+(?:\.\d+)?\s+\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?\s*\)$/i;
 const SAFE_CSS_VALUE = /^[A-Za-z0-9\s.,%#()/"'+\-_:]+$/;
 
 export function isOklchColor(value: unknown): value is string {
@@ -229,124 +176,199 @@ export function isSafeCssValue(value: unknown): value is string {
     && !/url\s*\(/i.test(value);
 }
 
-function normalizeTypeStyle(value: unknown): TypeStyle | null {
-  if (!isRecord(value)) return null;
-  const { family, size, weight, line_height } = value;
-  if (!isSafeCssValue(family) || !isSafeCssValue(size) || !isSafeCssValue(line_height)) return null;
-  if (typeof weight !== "number" || !Number.isFinite(weight)) return null;
-  const style: TypeStyle = { family, size, weight, line_height };
-  for (const field of TYPE_STYLE_OPTIONAL_FIELDS) {
-    const optional = value[field];
-    if (optional === undefined || optional === null) continue;
-    if (!isSafeCssValue(optional)) return null;
-    style[field] = optional;
-  }
-  return style;
+export type ParsedOklch = { l: number; c: number; h: number; alpha: number };
+
+export function parseOklch(value: unknown): ParsedOklch | null {
+  if (typeof value !== "string") return null;
+  const match = value.match(/^oklch\(\s*(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)(?:\s*\/\s*(-?\d+(?:\.\d+)?))?\s*\)$/);
+  if (!match) return null;
+  return {
+    l: Number(match[1]),
+    c: Number(match[2]),
+    h: Number(match[3]),
+    alpha: match[4] === undefined ? 1 : Number(match[4]),
+  };
 }
 
-function normalizeTypography(value: unknown): LovableTypography | null {
-  if (!isRecord(value) || !isRecord(value.families) || !isRecord(value.loaded_weights)) return null;
-  const families = {} as Record<FontFamilyKey, string>;
-  for (const key of FONT_FAMILY_KEYS) {
-    const family = value.families[key];
-    if (!isSafeCssValue(family)) return null;
-    families[key] = family;
+function colorToLinearSrgb(color: ParsedOklch): [number, number, number] {
+  const radians = (color.h * Math.PI) / 180;
+  const a = color.c * Math.cos(radians);
+  const b = color.c * Math.sin(radians);
+  const lRoot = color.l + 0.3963377774 * a + 0.2158037573 * b;
+  const mRoot = color.l - 0.1055613458 * a - 0.0638541728 * b;
+  const sRoot = color.l - 0.0894841775 * a - 1.291485548 * b;
+  const l = lRoot ** 3;
+  const m = mRoot ** 3;
+  const s = sRoot ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+}
+
+function colorIsInSrgb(color: ParsedOklch): boolean {
+  return colorToLinearSrgb(color).every((channel) => channel >= 0 && channel <= 1);
+}
+
+function formatDecimal(value: number): string {
+  return Number(value.toFixed(6)).toString();
+}
+
+export function clampOklchToSrgb(value: string): { value: string; adjusted: boolean } {
+  const parsed = parseOklch(value);
+  if (!parsed || parsed.l < 0 || parsed.l > 1 || colorIsInSrgb(parsed)) return { value, adjusted: false };
+  let low = 0;
+  let high = parsed.c;
+  for (let iteration = 0; iteration < 32; iteration += 1) {
+    const candidate = (low + high) / 2;
+    if (colorIsInSrgb({ ...parsed, c: candidate })) low = candidate;
+    else high = candidate;
   }
-  const loadedWeights: LovableTypography["loaded_weights"] = {};
-  for (const [family, weights] of Object.entries(value.loaded_weights)) {
-    if (!Array.isArray(weights) || !weights.every((weight) => typeof weight === "number" || typeof weight === "string")) {
-      return null;
+  return {
+    value: `oklch(${formatDecimal(parsed.l)} ${formatDecimal(low)} ${formatDecimal(parsed.h)}${parsed.alpha < 1 ? ` / ${formatDecimal(parsed.alpha)}` : ""})`,
+    adjusted: true,
+  };
+}
+
+export function normalizeThemeForIngestion(value: unknown): { theme: LovableTheme; adjustedColorKeys: string[] } | null {
+  const theme = normalizeLovableTheme(value);
+  if (!theme) return null;
+  const adjustedColorKeys: string[] = [];
+  for (const key of STORED_COLOR_KEYS) {
+    const result = clampOklchToSrgb(theme[key]);
+    if (result.adjusted) {
+      theme[key] = result.value;
+      adjustedColorKeys.push(key);
     }
-    loadedWeights[family] = weights as Array<number | string>;
   }
-  const styles = {} as Record<TypeStyleKey, TypeStyle>;
-  for (const key of TYPE_STYLE_KEYS) {
-    const style = normalizeTypeStyle(value[key]);
-    if (!style) return null;
-    styles[key] = style;
-  }
-  return { families, loaded_weights: loadedWeights, ...styles };
+  return { theme, adjustedColorKeys };
 }
 
-function normalizeMotion(value: unknown): LovableMotion | null {
+function relativeLuminance(color: ParsedOklch): number {
+  const [red, green, blue] = colorToLinearSrgb(color).map((channel) => Math.min(1, Math.max(0, channel)));
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+export function contrastRatio(first: string, second: string): number {
+  const firstColor = parseOklch(first);
+  const secondColor = parseOklch(second);
+  if (!firstColor || !secondColor) return 0;
+  const foregroundRgb = colorToLinearSrgb(firstColor);
+  const backgroundRgb = colorToLinearSrgb(secondColor);
+  const alpha = firstColor.alpha;
+  const compositeRgb = foregroundRgb.map((channel, index) =>
+    Math.min(1, Math.max(0, channel * alpha + backgroundRgb[index] * (1 - alpha))),
+  );
+  const firstLuminance = 0.2126 * compositeRgb[0] + 0.7152 * compositeRgb[1] + 0.0722 * compositeRgb[2];
+  const secondLuminance = relativeLuminance(secondColor);
+  const lighter = Math.max(firstLuminance, secondLuminance);
+  const darker = Math.min(firstLuminance, secondLuminance);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+export type ContrastFinding = {
+  foreground: string;
+  background: string;
+  label: string;
+  ratio: number;
+  minimum: number;
+  publishMinimum: number;
+  category: "core" | "decorative";
+};
+
+export function getThemeContrastFindings(theme: LovableTheme): ContrastFinding[] {
+  const colors = resolveTheme(theme).colors;
+  const pairs: Array<Omit<ContrastFinding, "ratio">> = [
+    { foreground: colors.foreground, background: colors.background, label: "Body text", minimum: 4.5, publishMinimum: 4.5, category: "core" },
+    { foreground: colors.card_foreground, background: colors.card, label: "Card text", minimum: 4.5, publishMinimum: 4.5, category: "core" },
+    { foreground: colors.muted_foreground, background: colors.card, label: "Muted text", minimum: 4.5, publishMinimum: 4.5, category: "core" },
+    { foreground: colors.primary, background: colors.background, label: "Large primary heading", minimum: 3, publishMinimum: 3, category: "decorative" },
+    { foreground: colors.accent, background: colors.background, label: "Accent UI", minimum: 3, publishMinimum: 3, category: "decorative" },
+    { foreground: colors.primary_foreground, background: colors.primary, label: "Primary action text", minimum: 4.5, publishMinimum: 4.5, category: "core" },
+    { foreground: colors.accent_foreground, background: colors.accent, label: "Accent action text", minimum: 4.5, publishMinimum: 4.5, category: "core" },
+    { foreground: colors.destructive_foreground, background: colors.destructive, label: "Destructive action text", minimum: 3, publishMinimum: 3, category: "decorative" },
+    { foreground: colors.border, background: colors.background, label: "Border", minimum: 3, publishMinimum: 3, category: "decorative" },
+    { foreground: colors.input, background: colors.background, label: "Input outline", minimum: 3, publishMinimum: 3, category: "decorative" },
+    { foreground: colors.ring, background: colors.background, label: "Focus ring", minimum: 3, publishMinimum: 3, category: "decorative" },
+  ];
+  return pairs.map((pair) => ({ ...pair, ratio: contrastRatio(pair.foreground, pair.background) }));
+}
+
+const INK = "oklch(0.13 0.02 240)";
+const WHITE = "oklch(0.98 0 0)";
+
+function contrastingForeground(surface: string, preferred: string): string {
+  return contrastRatio(preferred, surface) >= 4.5 ? preferred : INK;
+}
+
+function offsetColor(value: string, lightnessOffset: number, chromaOffset = 0): string {
+  const color = parseOklch(value);
+  if (!color) return value;
+  const lightness = Math.min(1, Math.max(0, color.l + lightnessOffset));
+  const chroma = Math.max(0, color.c + chromaOffset);
+  return `oklch(${Number(lightness.toFixed(3))} ${Number(chroma.toFixed(3))} ${Number(color.h.toFixed(2))}${color.alpha < 1 ? ` / ${Number(color.alpha.toFixed(3))}` : ""})`;
+}
+
+function normalizeAssets(value: unknown): ThemeAssets | null {
   if (!isRecord(value)) return null;
-  const motion = {} as LovableMotion;
-  for (const key of MOTION_TEXT_KEYS) {
+  const keys = ["city_logo_asset_url", "city_crest_asset_url", "codex_logo_url", "favicon_asset_url"] as const;
+  if (Object.keys(value).some((key) => !keys.includes(key as typeof keys[number]))) return null;
+  const assets = {} as ThemeAssets;
+  for (const key of keys) {
     const item = value[key];
-    if (!isSafeCssValue(item)) return null;
-    motion[key] = item;
+    if (item !== null && typeof item !== "string") return null;
+    if (typeof item === "string") {
+      try {
+        if (new URL(item).protocol !== "https:") return null;
+      } catch {
+        return null;
+      }
+    }
+    assets[key] = item as string | null;
   }
-  for (const key of MOTION_NUMBER_KEYS) {
-    const item = value[key];
-    if (typeof item !== "number" || !Number.isFinite(item)) return null;
-    motion[key] = item;
-  }
-  return motion;
-}
-
-function normalizeDark(value: unknown): Partial<LovableColors> | null {
-  if (value === undefined || value === null) return {};
-  if (!isRecord(value)) return null;
-  const dark: Partial<LovableColors> = {};
-  for (const token of COLOR_TOKENS) {
-    const item = value[token.key];
-    if (item === undefined) continue;
-    if (!isOklchColor(item)) return null;
-    dark[token.key] = item;
-  }
-  return dark;
-}
-
-function optionalText(value: unknown): string | null | undefined {
-  if (value === undefined || value === null) return null;
-  return typeof value === "string" && value.length <= 2000 ? value : undefined;
+  return assets;
 }
 
 // Returns a theme containing only known keys, or null when a required Lovable
 // token group is missing or malformed (including Workspace-shaped themes).
 export function normalizeLovableTheme(value: unknown): LovableTheme | null {
   if (!isRecord(value)) return null;
-
-  const colors = {} as LovableColors;
-  for (const token of COLOR_TOKENS) {
-    const item = value[token.key];
-    if (!isOklchColor(item)) return null;
-    colors[token.key] = item;
-  }
-
-  for (const key of [RADIUS_BASE_KEY, ...HIDDEN_RADIUS_KEYS]) {
-    if (!isSafeCssValue(value[key])) return null;
-  }
-
-  const typography = normalizeTypography(value.typography);
-  const motion = normalizeMotion(value.motion);
-  const dark = normalizeDark(value.dark);
-  const iconography = optionalText(value.iconography);
-  const crest = optionalText(value.crest_asset_url);
-  const favicon = optionalText(value.favicon_asset_url);
-  if (!typography || !motion || !dark || iconography === undefined || crest === undefined || favicon === undefined) {
-    return null;
-  }
-
-  const theme: LovableTheme = {
-    ...colors,
-    radius_base: value.radius_base as string,
-    radius_round: value.radius_round as string,
-    radius_search_input: value.radius_search_input as string,
-    typography,
-    motion,
-    iconography,
-    crest_asset_url: crest,
-    favicon_asset_url: favicon,
-    dark,
+  const normalized = value as Record<string, unknown>;
+  const canonicalRootKeys = new Set([
+    ...STORED_COLOR_KEYS,
+    "radius_base",
+    "typography",
+    "motion",
+    "assets",
+  ]);
+  if (Object.keys(normalized).some((key) => !canonicalRootKeys.has(key))) return null;
+  if (STORED_COLOR_KEYS.some((key) => !parseOklch(normalized[key]))) return null;
+  if (typeof normalized.radius_base !== "string" || !isSafeCssValue(normalized.radius_base)) return null;
+  if (!isRecord(normalized.typography) || !isRecord(normalized.motion)) return null;
+  if (!isRecord(normalized.assets)) return null;
+  const typographyKeys = ["display_family_id", "body_family_id", "serif_family_id"] as const;
+  const typography = normalized.typography;
+  if (Object.keys(typography).some((key) => !typographyKeys.includes(key as typeof typographyKeys[number]))) return null;
+  if (typographyKeys.some((key) => typeof typography[key] !== "string" || !(typography[key] in FONT_REGISTRY))) return null;
+  const motionKeys = ["auto_rotate_speed_dps", "motion_reduced_default"] as const;
+  const motion = normalized.motion;
+  if (Object.keys(motion).some((key) => !motionKeys.includes(key as typeof motionKeys[number]))) return null;
+  if (typeof motion.auto_rotate_speed_dps !== "number" || typeof motion.motion_reduced_default !== "boolean") return null;
+  const assets = normalizeAssets(normalized.assets);
+  if (!assets) return null;
+  return {
+    background: normalized.background as string,
+    foreground: normalized.foreground as string,
+    primary: normalized.primary as string,
+    secondary: normalized.secondary as string,
+    accent: normalized.accent as string,
+    destructive: normalized.destructive as string,
+    radius_base: normalized.radius_base,
+    typography: normalized.typography as unknown as TypographyDto,
+    motion: normalized.motion as unknown as MotionDto,
+    assets,
   };
-  for (const key of Object.keys(SHADOW_DEFAULTS) as ShadowKey[]) {
-    const shadow = value[key];
-    if (shadow === undefined || shadow === null) continue;
-    if (!isSafeCssValue(shadow)) return null;
-    theme[key] = shadow;
-  }
-  return theme;
 }
 
 // ---------------------------------------------------------------------------
@@ -357,71 +379,185 @@ export function cssVarName(key: string): string {
   return `--${key.replace(/_/g, "-")}`;
 }
 
-// Offsets from the pasted Lovable `@theme inline` block.
-const DERIVED_RADII = [
-  ["sm", "calc(var(--radius) - 4px)"],
-  ["md", "calc(var(--radius) - 2px)"],
-  ["lg", "var(--radius)"],
-  ["xl", "calc(var(--radius) + 4px)"],
-  ["2xl", "calc(var(--radius) + 8px)"],
-  ["3xl", "calc(var(--radius) + 12px)"],
-  ["4xl", "calc(var(--radius) + 16px)"],
-] as const;
-
 export type CssVariables = Record<string, string>;
 
-function colorAliases(): CssVariables {
-  const aliases: CssVariables = {};
-  for (const token of COLOR_TOKENS) {
-    const name = cssVarName(token.key);
-    aliases[`--color-${name.slice(2)}`] = `var(${name})`;
-  }
-  aliases["--color-ring-offset-background"] = "var(--background)";
-  return aliases;
+const RUNTIME_INK = "oklch(0.13 0.02 240)";
+const RUNTIME_WHITE = "oklch(0.96 0.01 90)";
+const ACCENT_GLOW = "oklch(0.78 0.11 70 / 0.16)";
+
+const TYPOGRAPHY_STYLE_TABLE = {
+  home_hero_h1: { family: "display_family_id", weight: 800, desktop: "166.4px", mobile: "64px", lineHeight: "0.85", letterSpacing: "-0.025em", transform: "none" },
+  home_h2: { family: "display_family_id", weight: 700, desktop: "60px", mobile: "32px", lineHeight: "1.25", letterSpacing: "-0.01em", transform: "none" },
+  explore_h1: { family: "display_family_id", weight: 700, desktop: "72px", mobile: "40px", lineHeight: "1.00", letterSpacing: "0.12em", transform: "uppercase" },
+  explore_tagline: { family: "serif_family_id", weight: 500, desktop: "30px", mobile: "22px", lineHeight: "1.20", letterSpacing: "normal", transform: "italic" },
+  story_h1: { family: "display_family_id", weight: 700, desktop: "56px", mobile: "32px", lineHeight: "1.15", letterSpacing: "-0.015em", transform: "none" },
+  story_body: { family: "body_family_id", weight: 400, desktop: "18px", mobile: "16px", lineHeight: "1.75", letterSpacing: "normal", transform: "none" },
+  body: { family: "body_family_id", weight: 400, desktop: "16px", mobile: "15px", lineHeight: "1.50", letterSpacing: "normal", transform: "none" },
+  body_small: { family: "body_family_id", weight: 400, desktop: "14px", mobile: "13px", lineHeight: "1.40", letterSpacing: "normal", transform: "none" },
+  header_brand: { family: "display_family_id", weight: 700, desktop: "14px", mobile: "13px", lineHeight: "1.40", letterSpacing: "0.30em", transform: "uppercase" },
+  header_nav: { family: "body_family_id", weight: 400, desktop: "14px", mobile: "13px", lineHeight: "1.40", letterSpacing: "normal", transform: "none" },
+  header_global_nav: { family: "body_family_id", weight: 400, desktop: "12px", mobile: "11px", lineHeight: "1.33", letterSpacing: "0.20em", transform: "uppercase" },
+  search_input_large: { family: "body_family_id", weight: 400, desktop: "18px", mobile: "16px", lineHeight: "1.55", letterSpacing: "normal", transform: "none" },
+  hud_meta_caps: { family: "body_family_id", weight: 600, desktop: "12px", mobile: "11px", lineHeight: "1.20", letterSpacing: "0.20em", transform: "uppercase" },
+  museum_shelf_title: { family: "serif_family_id", weight: 600, desktop: "24px", mobile: "20px", lineHeight: "1.30", letterSpacing: "normal", transform: "none" },
+} as const;
+
+function familyName(id: FontFamilyId): string {
+  return FONT_REGISTRY[id].family;
 }
 
-export function themeCssVariables(theme: LovableTheme): CssVariables {
-  const vars: CssVariables = {};
-
-  for (const token of COLOR_TOKENS) vars[cssVarName(token.key)] = theme[token.key];
-
-  vars["--radius"] = theme.radius_base;
-  vars["--radius-base"] = theme.radius_base;
-  vars["--radius-round"] = theme.radius_round;
-  vars["--radius-search-input"] = theme.radius_search_input;
-  for (const [name, expression] of DERIVED_RADII) vars[`--radius-${name}`] = expression;
-
-  for (const key of Object.keys(SHADOW_DEFAULTS) as ShadowKey[]) {
-    const shadow = theme[key];
-    if (shadow) vars[cssVarName(key)] = shadow;
-  }
-
-  const { typography } = theme;
-  for (const key of FONT_FAMILY_KEYS) {
-    const name = key === "body" ? "sans" : key;
-    vars[`--font-${name}`] = typography.families[key];
-  }
-  for (const key of TYPE_STYLE_KEYS) {
-    const style = typography[key];
-    for (const [field, item] of Object.entries(style)) {
-      if (item === undefined) continue;
-      vars[`--type-${key.replace(/_/g, "-")}-${field.replace(/_/g, "-")}`] = String(item);
-    }
-  }
-
-  for (const [key, item] of Object.entries(theme.motion)) {
-    vars[`--motion-${key.replace(/_/g, "-")}`] = String(item);
-  }
-
-  return { ...vars, ...colorAliases() };
+function resolveTypography(theme: LovableTheme): RuntimeTheme["typography"] {
+  return Object.fromEntries(
+    Object.entries(TYPOGRAPHY_STYLE_TABLE).map(([styleId, style]) => {
+      const familyId = theme.typography[style.family as keyof TypographyDto];
+      const font = FONT_REGISTRY[familyId];
+      const italicRequested = style.transform === "italic";
+      const italicWeight = `${style.weight} italic`;
+      const availableWeights = font.weights as readonly (number | string)[];
+      const hasRequestedItalic = italicRequested && availableWeights.includes(italicWeight);
+      const numericWeights = availableWeights.filter((weight): weight is number => typeof weight === "number");
+      const actualWeight = numericWeights.includes(style.weight)
+        ? style.weight
+        : numericWeights.reduce((nearest, weight) => Math.abs(weight - style.weight) < Math.abs(nearest - style.weight) ? weight : nearest, numericWeights[0]);
+      return [styleId, {
+        family: familyName(familyId),
+        size: style.desktop,
+        mobileSize: style.mobile,
+        weight: hasRequestedItalic ? style.weight : actualWeight,
+        line_height: style.lineHeight,
+        letter_spacing: style.letterSpacing,
+        transform: style.transform === "italic" ? "none" : style.transform,
+        font_style: hasRequestedItalic ? "italic" : "normal",
+      }];
+    }),
+  ) as RuntimeTheme["typography"];
 }
 
-export function darkCssVariables(theme: LovableTheme): CssVariables {
+export function resolveTheme(theme: LovableTheme, reducedMotion = theme.motion.motion_reduced_default): RuntimeTheme {
+  const mappedColors = Object.fromEntries(STORED_COLOR_KEYS.map((key) => [key, clampOklchToSrgb(theme[key]).value]));
+  const storedColors = { ...theme, ...mappedColors };
+  const card = offsetColor(storedColors.background, 0.04);
+  const muted = offsetColor(storedColors.background, 0.09);
+  const primaryForeground = contrastingForeground(storedColors.primary, storedColors.foreground);
+  const accentForeground = contrastingForeground(storedColors.accent, storedColors.foreground);
+  const colors: Record<string, string> = {
+    background: storedColors.background,
+    foreground: storedColors.foreground,
+    primary: storedColors.primary,
+    secondary: storedColors.secondary,
+    accent: storedColors.accent,
+    destructive: storedColors.destructive,
+    primary_foreground: primaryForeground,
+    secondary_foreground: storedColors.foreground,
+    accent_foreground: accentForeground,
+    destructive_foreground: contrastingForeground(storedColors.destructive, WHITE),
+    card,
+    card_foreground: storedColors.foreground,
+    popover: card,
+    popover_foreground: storedColors.foreground,
+    muted,
+    muted_foreground: "oklch(0.72 0.02 240)",
+    border: "oklch(1 0 0 / 0.12)",
+    input: "oklch(1 0 0 / 0.15)",
+    ring: storedColors.primary,
+    gold_glow: offsetColor(storedColors.primary, 0.08, -0.03),
+    header_solid: (() => {
+      const parsed = parseOklch(storedColors.background)!;
+      return `oklch(${parsed.l} ${parsed.c} ${parsed.h} / 0.96)`;
+    })(),
+    museum_warm: ACCENT_GLOW,
+    sidebar: card,
+    sidebar_foreground: storedColors.foreground,
+    sidebar_primary: storedColors.primary,
+    sidebar_primary_foreground: primaryForeground,
+    sidebar_accent: storedColors.primary,
+    sidebar_accent_foreground: primaryForeground,
+    sidebar_border: "oklch(1 0 0 / 0.12)",
+    sidebar_ring: "oklch(1 0 0 / 0.12)",
+  };
+  const speed = reducedMotion ? 0 : theme.motion.auto_rotate_speed_dps;
+  return {
+    colors,
+    radius_base: theme.radius_base,
+    radius_none: "0px",
+    radius_round: "9999px",
+    radius_sm: "max(0px, calc(var(--radius) - 2px))",
+    radius_md: "var(--radius)",
+    radius_lg: "calc(var(--radius) + 2px)",
+    radius_xl: "min(8px, calc(var(--radius) + 4px))",
+    typography: resolveTypography(theme),
+    assets: theme.assets,
+    motion: {
+      effective_auto_rotate_speed: speed,
+      transition_duration_camera: reducedMotion ? 0 : 500,
+      transition_easing_camera: reducedMotion ? "linear" : "cubic-bezier(0.2, 0.7, 0.2, 1)",
+      hotspot_ping_state: reducedMotion ? "static-ring" : "2.4s ease-out infinite",
+      header_transition_duration: reducedMotion ? "0ms" : "400ms ease",
+      search_pulse_duration: reducedMotion ? "1ms" : "400ms ease-out",
+      drag_yaw_sensitivity: 0.25,
+      drag_pitch_sensitivity: 0.15,
+      pitch_limit_min: -14,
+      pitch_limit_max: 14,
+      orbit_nudge_yaw_step: 30,
+      orbit_nudge_pitch_step: 5,
+      keyboard_nudge_yaw_step: 15,
+      keyboard_nudge_pitch_step: 4,
+      nav_link_hover_duration: "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+      story_hero_zoom_duration: "700ms ease-out",
+      portal_peek_dwell_ms: 300,
+      portal_peek_fade_ms: 400,
+      portal_peek_loop_ms: 4000,
+      max_animation_frame_dt: 50,
+    },
+    viewport: { desktop_horizon_percent: 45, mobile_horizon_percent: 30, culling_buffer_px: 80 },
+  };
+}
+
+export function themeCssVariables(theme: LovableTheme, reducedMotion = theme.motion.motion_reduced_default): CssVariables {
+  const resolved = resolveTheme(theme, reducedMotion);
   const vars: CssVariables = {};
-  for (const token of COLOR_TOKENS) {
-    const item = theme.dark[token.key];
-    if (item) vars[cssVarName(token.key)] = item;
+  for (const [key, value] of Object.entries(resolved.colors)) vars[cssVarName(key)] = value;
+  vars["--radius"] = resolved.radius_base;
+  vars["--radius-none"] = resolved.radius_none;
+  vars["--radius-sm"] = resolved.radius_sm;
+  vars["--radius-md"] = resolved.radius_md;
+  vars["--radius-lg"] = resolved.radius_lg;
+  vars["--radius-xl"] = resolved.radius_xl;
+  vars["--radius-round"] = resolved.radius_round;
+  for (const [styleId, style] of Object.entries(resolved.typography)) {
+    const prefix = `--type-${styleId.replace(/_/g, "-")}`;
+    vars[`${prefix}-family`] = style.family;
+    vars[`${prefix}-size`] = style.size;
+    vars[`${prefix}-size-mobile`] = style.mobileSize;
+    vars[`${prefix}-weight`] = String(style.weight);
+    vars[`${prefix}-line-height`] = style.line_height;
+    vars[`${prefix}-letter-spacing`] = style.letter_spacing;
+    vars[`${prefix}-transform`] = style.transform;
+    vars[`${prefix}-font-style`] = style.font_style;
   }
+  vars["--motion-auto-rotate-speed-dps"] = String(resolved.motion.effective_auto_rotate_speed);
+  vars["--motion-transition-duration-camera"] = `${resolved.motion.transition_duration_camera}ms`;
+  vars["--motion-transition-easing-camera"] = resolved.motion.transition_easing_camera;
+  vars["--motion-hotspot-ping-state"] = resolved.motion.hotspot_ping_state;
+  vars["--motion-header-transition-duration"] = resolved.motion.header_transition_duration;
+  vars["--motion-search-pulse-duration"] = resolved.motion.search_pulse_duration;
+  vars["--motion-drag-yaw-sensitivity"] = String(resolved.motion.drag_yaw_sensitivity);
+  vars["--motion-drag-pitch-sensitivity"] = String(resolved.motion.drag_pitch_sensitivity);
+  vars["--motion-pitch-limit-min"] = String(resolved.motion.pitch_limit_min);
+  vars["--motion-pitch-limit-max"] = String(resolved.motion.pitch_limit_max);
+  vars["--motion-orbit-nudge-yaw-step"] = String(resolved.motion.orbit_nudge_yaw_step);
+  vars["--motion-orbit-nudge-pitch-step"] = String(resolved.motion.orbit_nudge_pitch_step);
+  vars["--motion-keyboard-nudge-yaw-step"] = String(resolved.motion.keyboard_nudge_yaw_step);
+  vars["--motion-keyboard-nudge-pitch-step"] = String(resolved.motion.keyboard_nudge_pitch_step);
+  vars["--motion-nav-link-hover-duration"] = resolved.motion.nav_link_hover_duration;
+  vars["--motion-story-hero-zoom-duration"] = resolved.motion.story_hero_zoom_duration;
+  vars["--motion-portal-peek-dwell-ms"] = String(resolved.motion.portal_peek_dwell_ms);
+  vars["--motion-portal-peek-fade-ms"] = String(resolved.motion.portal_peek_fade_ms);
+  vars["--motion-portal-peek-loop-ms"] = String(resolved.motion.portal_peek_loop_ms);
+  vars["--motion-max-animation-frame-dt"] = String(resolved.motion.max_animation_frame_dt);
+  vars["--viewport-desktop-horizon-percent"] = String(resolved.viewport.desktop_horizon_percent);
+  vars["--viewport-mobile-horizon-percent"] = String(resolved.viewport.mobile_horizon_percent);
+  vars["--viewport-culling-buffer-px"] = String(resolved.viewport.culling_buffer_px);
   return vars;
 }
 
@@ -429,17 +565,6 @@ function declarations(vars: CssVariables): string {
   return Object.entries(vars).map(([name, item]) => `${name}:${item};`).join("");
 }
 
-// Light tokens apply to `scope`; dark overrides apply only when `.dark` is
-// present and overrides exist. Aliases re-resolve on the same element.
-export function themeToCss(theme: LovableTheme, scope = ".city-theme-scope"): string {
-  let css = `${scope}{${declarations(themeCssVariables(theme))}}`;
-  const dark = darkCssVariables(theme);
-  if (Object.keys(dark).length > 0) {
-    css += `${scope}.dark,.dark ${scope}{${declarations(dark)}}`;
-  }
-  return css;
-}
-
-export function hasDarkOverrides(theme: LovableTheme | null | undefined): boolean {
-  return !!theme && Object.keys(theme.dark ?? {}).length > 0;
+export function themeToCss(theme: LovableTheme, scope = ":root"): string {
+  return `${scope}{font-synthesis:none;${declarations(themeCssVariables(theme))}}`;
 }

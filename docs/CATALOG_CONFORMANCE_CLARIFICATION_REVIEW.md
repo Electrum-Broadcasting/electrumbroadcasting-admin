@@ -1,0 +1,87 @@
+# Catalog Conformance Clarification Review
+
+## Scope and Decision
+
+**Readiness evidence remains incomplete.** The completed [Owner Decision Document](OWNER%20DECISION%20DOCUMENT.md) settles several policy questions, but it does not supply every complete, machine-readable contract artifact required by [CATALOG_CONFORMANCE_DECISION.md](CATALOG_CONFORMANCE_DECISION.md). Some entries remain unclassified or unmapped; others have a decision but lack executable examples and fixtures.
+
+This review assesses evidence sufficiency only. It does not reopen settled owner choices, change the catalog or Theme DTO, grant repair authorization, or propose implementation. "Satisfied" means the relevant decision is sufficiently recorded; it does not mean code or deployment conformance has been proven.
+
+## Blocker-by-Blocker Assessment
+
+| Conformance item | Owner Decision Document sufficient? | Status | What remains insufficient | Exact satisfying artifact and type |
+| --- | --- | --- | --- | --- |
+| Stored / derived / runtime classification (TCC-001; catalog sections 2, 9, 10, 14) | No | **Unsatisfied** | TCC-001 contains no per-token disposition. The later statement that all catalog colors are stored and the TCC-007 motion classes do not provide one consistent inventory for every catalog and Schema token, including aliases, radius derivatives, dark, search, and hidden fields. | Versioned `theme-token-classification.csv` or equivalent table: every catalog token, exact persisted path (or none), Stored/Derived/Runtime class, source inputs for derived values, default, editability/hidden status, and owning consumer. Owner approval is needed for remaining conflicting classifications. |
+| Canonical color syntax and channel bounds | Mostly | **Partially Satisfied** | The owner accepts decimal OKLCH and numeric bounds, while catalog/schema examples and accepted reconciliation contain percent notation. For this clarification, the completed conformance decision's decimal-write direction is treated as the selected direction; the remaining need is a canonical machine-readable grammar and expected parser behavior, not a new color preference. | Versioned color schema entry in `theme-contract.schema.json` plus canonical/invalid examples covering decimal L/C/H, bounds, spacing, leading zeros, alpha, and rejection of percent/hex/RGB. Include an explicit reference to the controlling decision version. |
+| Alpha range and notation (TCC-004) | Yes, as policy | **Satisfied** | TCC-004 sets inclusive 0-1 alpha, decimal storage, omitted-alpha meaning, and examples. The alpha tiers are design guidance; they do not replace the continuous allowed range. Executable acceptance still needs verification. | No further design decision. Add alpha boundary cases to the shared color fixture artifact below: omitted, 0, 1, precision limit, out-of-range, and disallowed percent-alpha syntax. |
+| Contrast algorithm and enforcement (TCC-005) | Mostly | **Partially Satisfied** | TCC-005 specifies WCAG 2.1 relative luminance, pairings, thresholds, an Admin adjustment rule, and a public fallback. It does not provide reproducible expected vectors for translucent compositing and all pairings, nor specify exact results when an adjustment cannot satisfy multiple pairs simultaneously. The public fallback wording says `<4.5:1` generally, while large text and non-text UI pairings have `3.0:1` thresholds. | `theme-contrast-vectors.json` plus a short normative algorithm note: input token pairs, size class, alpha/composite background, applicable threshold, expected ratio, pass/fail, adjustment/fallback result, and edge cases. Owner clarification is required for the fallback threshold and any unresolved multi-pair priority. |
+| Gamut and invalid-channel behavior (TCC-006) | Mostly | **Partially Satisfied** | Target sRGB and constant-L/H chroma reduction are selected. Precision/tolerance and serialized rounding are unspecified. The stated preservation of L conflicts with clamping out-of-range L; ingestion clamping also needs to be distinguished from rejecting malformed input. | `oklch-gamut-vectors.json` and a normative parser/mapping note: reference conversion, tolerance, binary-search termination, rounding, out-of-range coordinate treatment, and expected stored/API result. Owner clarification is needed only for the L-preservation versus L-clamping conflict. |
+| Focus color and forced-colors behavior | Partially | **Partially Satisfied** | The catalog specifies focus color and forced-colors mappings; TCC-005 covers a ring contrast pairing but does not define an acceptance/behavior matrix for forced-colors mode, all focus states, or background texture suppression. | `theme-accessibility-mapping.md` table plus test vectors for ring/focus, CanvasText/Highlight mapping, forced-colors, and texture suppression. This should document the catalog's existing requirements, not invent new visual behavior. |
+| Font family registry (TCC-002) | Partially | **Partially Satisfied** | TCC-002 names active families and alternatives with roles, but not stable registry IDs, canonical CSS stacks, source/provider identifiers, fallback behavior, or whether the proposed alternatives are approved for Theme selection. | Versioned `theme-font-registry.json`: stable ID, family name, role, CSS stack, allowed status (active/approved alternative/fallback only), provider/source, and loading mechanism. Owner confirmation is needed for any family whose approval status cannot be inferred from the recorded choice. |
+| Font weight manifest (TCC-003) | Partially | **Partially Satisfied** | TCC-003 lists weights by family/use, but does not define a machine-readable mapping to registry IDs, style/italic variants, available font files, or whether listed weights are loaded versus merely permitted. | Versioned `theme-font-weights.json` keyed by registry ID with numeric weight, style/italic variant, file/provider availability, and distinction between permitted and loaded weights. Add valid/invalid registry-key fixtures. |
+| Typography style names and DTO mapping | No | **Unsatisfied** | The catalog's style names and the Theme Schema's structured paths differ. TCC-002/003 do not map names such as `home_hero_h1`, `section_h2`, `story_body`, `nav_link`, and `search_input_lg` to schema paths or specify each style object's exact members/responsive representation. | `theme-typography-schema.json`: canonical persisted path, catalog style ID, family-registry reference, allowed members/types/units, responsive encoding, requiredness/default, and any explicitly non-persisted component style. A name crosswalk alone is insufficient without object schemas. |
+| Radius derivations (catalog section 5; Schema-derived radii) | No | **Unsatisfied** | The conformance decision selects `sm/md/lg` but explicitly defers whether runtime `xl` through `4xl` remain. The Owner Decision Document does not resolve that list or publish a complete offset table. | Versioned `theme-radius-matrix.csv` listing every derived CSS name, formula/offset, units, behavior below zero, and separate stored special tokens. The owner must confirm whether `xl`-`4xl` are retained; this is one remaining bounded design choice. |
+| Motion ownership and DTO crosswalk (TCC-007) | No | **Unsatisfied** | TCC-007 introduces stored `preset`, `auto_rotate_speed_deg_per_sec`, and `hotspot_pulse_intensity`, while the catalog/schema define a different motion key set and the conformance decision describes fixed/hidden behavior. No exact crosswalk or disposition of existing keys is supplied. | Owner-approved `theme-motion-matrix.csv`: each catalog and Schema motion key mapped to Stored/Derived/Runtime, canonical DTO path, allowed/default values, and runtime constant/consumer. It must explicitly reconcile the already-recorded TCC-007 mapping with the existing fixed/hidden rule; do not infer or add keys. |
+| Asset allowlist and ownership (TCC-008) | Partially | **Partially Satisfied** | TCC-008 chooses Electrum-managed assets and names `media_assets`, but does not enumerate actual bucket names/hostnames, signed-URL policy, city ownership verification, metadata checks, or favicon variants. | Versioned `theme-asset-policy.json`: asset class, allowed bucket/host and URL form, signed URL policy, city/global ownership predicate, metadata/dimension checks, fallback, and accepted examples. Owner approval is needed for the concrete allowlist and signed-URL policy. |
+| Unknown and deprecated keys (TCC-009) | Yes, as policy | **Satisfied** | The owner decision clearly says reject unknown canonical writes, preserve/quarantine existing unknown/deprecated source, and forbid silent projection. The implementation-facing evidence still needs to demonstrate these rules. | No new owner decision. Include shared fixtures for unknown keys at root and nested paths, known hidden fields, deprecated paths, quarantine diagnostics, and unchanged original source. |
+| Complete canonical token inventory, defaults, requiredness | No | **Unsatisfied** | The Owner Decision Document does not provide one complete inventory joining every accepted DTO path to type, optionality, default, stored class, editability, and consumer. Catalog omissions and noncanonical tokens remain ambiguous. | Versioned `theme-contract.schema.json` plus `theme-defaults.json`, generated or cross-checked from the approved registries/matrices. Every catalog token must be included or explicitly classified as non-DTO/component/runtime-only. |
+| Public SSR, scope, semantic mapping, rendering and fallback requirements | Partially | **Partially Satisfied** | The catalog documents requirements and DTO-008 source validation covers selection/fallback, but Owner decisions do not provide a shared acceptance/render fixture proving Admin and Public interpret the resolved contract and defaults consistently. | `theme-public-conformance-fixtures.json` with canonical inputs, expected normalized DTO, generated semantic variables, scoped/root placement, asset fallback, and representative render assertions. Run against pinned Admin and corrected Public source; record versions and outputs. |
+| Published-only city/global selection | Yes, by accepted adjacent evidence | **Satisfied** | DTO-008 correction validation reports city-published, then published-global, then canonical-default behavior and 26 passing source-level tests. Deployed revision/RLS visibility remains a release check, not missing catalog-owner intent. | No additional catalog clarification. Retain the DTO-008 test report and verify deployment/RLS during release validation. |
+| Safe CSS restrictions | Yes, as a retained safety invariant | **Satisfied** | Catalog Conformance Decision explicitly retains safe-CSS checks as additive, provided they do not weaken catalog acceptance or silently transform values. No additional policy decision is identified. | No separate artifact required beyond inclusion in `theme-contract.schema.json` and invalid CSS fixture cases. |
+
+## Sufficiency Summary
+
+### Already Sufficient Owner Decisions
+
+- Alpha is allowed from 0 through 1 inclusive; canonical notation is decimal OKLCH with the specified formatting and alpha examples.
+- WCAG 2.1 relative luminance is normative; listed contrast pairings and thresholds, Admin correction behavior, and Public fallback behavior are selected.
+- sRGB is the target gamut; chroma reduction at constant lightness/hue is the selected mapping approach, subject to the explicitly identified L-boundary inconsistency.
+- Unknown keys are rejected on canonical writes; existing unknown/deprecated values are preserved and quarantined, not silently projected away.
+- Theme assets must be Electrum-controlled; arbitrary external, HTTP, data, blob, and temporary URLs are excluded.
+- Draft and published Theme preservation is not required, subject to separate authorization before any actual data operation.
+
+These decisions are sufficient as owner intent. They do not substitute for schemas, registries, crosswalks, fixtures, or implementation conformance evidence.
+
+### Exact Artifacts Still Required
+
+1. `theme-token-classification.csv` for every token's stored/derived/runtime class and ownership.
+2. `theme-contract.schema.json` and `theme-defaults.json` covering the complete canonical DTO, field types, requiredness, defaults, and safe CSS constraints.
+3. `theme-font-registry.json`, `theme-font-weights.json`, and `theme-typography-schema.json` for stable IDs, weights, font availability, and catalog-to-DTO style mapping.
+4. `theme-radius-matrix.csv` for complete derived names and offsets, including the bounded `xl`-`4xl` decision.
+5. `theme-motion-matrix.csv` for the canonical DTO-to-runtime crosswalk and reconciliation of the conflicting existing key/classification lists.
+6. `theme-asset-policy.json` for concrete allowlisted locations and ownership/metadata validation.
+7. `theme-contrast-vectors.json`, `oklch-gamut-vectors.json`, and `theme-accessibility-mapping.md` for deterministic calculations, boundary outcomes, and forced-colors/focus cases.
+8. `theme-public-conformance-fixtures.json`, executed against pinned Admin and corrected Public revisions, including expected defaults, normalized output, and representative rendering.
+9. Shared unknown/deprecated-key fixtures demonstrating reject-on-write and preserve/quarantine behavior.
+
+Artifacts may be collated into one versioned catalog conformance package rather than created as nine separate files, provided each named schema/table/fixture is present, traceable to approved decisions, and machine-runnable where indicated.
+
+## Additional Design Decisions
+
+**Yes, a small number of bounded decisions remain; no broad redesign is required.** The completed Owner Decision Document should not be reopened wholesale. Its remaining conflicts/omissions require owner confirmation for:
+
+- The TCC-001 per-token Stored/Derived/Runtime classifications where the catalog, Schema, and TCC-007 do not agree.
+- Whether derived `xl` through `4xl` radius tokens remain in the canonical output.
+- How TCC-007's three stored motion preferences map to, or replace, the catalog/Schema motion keys and fixed/hidden motion rule.
+- The concrete approved asset hosts/buckets and whether signed URLs are permitted.
+- Whether out-of-range L is clamped or rejected, given TCC-006's L-preservation statement and its later coordinate-clamping rule.
+- Whether the proposed alternative font families are approved selectable registry entries or informational candidates only.
+- Whether the public contrast fallback uses each pairing's 4.5:1 or 3.0:1 threshold, rather than a single 4.5:1 cutoff.
+
+Other gaps are primarily artifact completeness or executable evidence, not new design decisions: stable IDs and data structures for already listed fonts/weights, complete DTO/default tables, and deterministic fixtures for selected alpha/contrast/gamut/unknown-key rules.
+
+## Readiness Answers
+
+1. **Which catalog blockers remain unresolved?** Per-token classification; exact typography registry/weights/style-path mapping; complete radius outputs; motion DTO crosswalk; concrete asset allowlist/ownership checks; full token/default/schema inventory; reproducible contrast/gamut/accessibility vectors; and fresh Public/Admin conformance evidence. Alpha and unknown-key policy decisions are resolved, though they still need fixture coverage.
+2. **Which owner decisions are already sufficient?** Alpha range/notation, contrast standard and listed pairings/thresholds, sRGB/chroma-mapping intent, broad asset trust boundary, unknown-key reject/quarantine policy, and non-preservation data policy.
+3. **Which specific artifacts are still required?** The nine artifact groups listed above: token-classification table; canonical schema/defaults; font registry, weight manifest and typography schema; radius matrix; motion matrix; asset policy; contrast/gamut/accessibility fixtures; public conformance fixtures and run record; unknown-key fixtures.
+4. **Do any blockers require additional design decisions?** Yes, bounded owner confirmation is still required for the seven conflicts/omissions listed in Additional Design Decisions. Existing settled policies should otherwise be encoded, not re-decided.
+5. **Are any blockers purely documentation format issues?** Some are. Family/weight decisions and unknown-key policy are substantially stated but need machine-readable registries/fixtures. Other blockers are substantive missing mappings or approval choices (motion, radius, concrete asset allowlist, token classifications), not just formatting.
+6. **If all identified artifacts were provided, would Theme Contract Repair become READY?** Not automatically. If the owner confirms the bounded unresolved choices, the artifacts define one coherent executable contract, and Admin/Public fixture and rendering checks pass against pinned sources, the catalog-conformance blockers would be cleared and readiness could be reassessed. Separate readiness review and implementation authorization would still be required; no authorization is granted here.
+
+## Required Final Statement
+
+No implementation was performed.
+
+This review identifies the exact evidence required to satisfy remaining catalog conformance blockers.
+
+No Theme behavior, Theme data, Theme Protection behavior, governance behavior, authorization behavior, authentication behavior, public UI behavior, Story behavior, or City Context behavior was changed.
