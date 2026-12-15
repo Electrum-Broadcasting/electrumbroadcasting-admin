@@ -1581,6 +1581,7 @@ export type Database = {
           sponsor_flat_url: string | null
           sponsor_link: string | null
           sponsor_name: string | null
+          submitted_at: string | null
           summary: string | null
           tags: string[] | null
           thumbnail_360_url: string | null
@@ -1631,6 +1632,7 @@ export type Database = {
           sponsor_flat_url?: string | null
           sponsor_link?: string | null
           sponsor_name?: string | null
+          submitted_at?: string | null
           summary?: string | null
           tags?: string[] | null
           thumbnail_360_url?: string | null
@@ -1681,6 +1683,7 @@ export type Database = {
           sponsor_flat_url?: string | null
           sponsor_link?: string | null
           sponsor_name?: string | null
+          submitted_at?: string | null
           summary?: string | null
           tags?: string[] | null
           thumbnail_360_url?: string | null
@@ -1709,6 +1712,58 @@ export type Database = {
             columns: ["city_id"]
             isOneToOne: false
             referencedRelation: "public_cities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      story_reviews: {
+        Row: {
+          created_at: string
+          event_sequence: number
+          event_type: string
+          findings: Json | null
+          id: string
+          notes: string | null
+          recommendation: string | null
+          reviewer_admin_id: string | null
+          story_id: string
+          submission_version: number
+        }
+        Insert: {
+          created_at?: string
+          event_type: string
+          findings?: Json | null
+          id?: string
+          notes?: string | null
+          recommendation?: string | null
+          reviewer_admin_id?: string | null
+          story_id: string
+          submission_version: number
+        }
+        Update: {
+          created_at?: string
+          event_type?: string
+          findings?: Json | null
+          id?: string
+          notes?: string | null
+          recommendation?: string | null
+          reviewer_admin_id?: string | null
+          story_id?: string
+          submission_version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "story_reviews_reviewer_admin_id_fkey"
+            columns: ["reviewer_admin_id"]
+            isOneToOne: false
+            referencedRelation: "admin_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "story_reviews_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "civic_stories"
             referencedColumns: ["id"]
           },
         ]
@@ -5446,6 +5501,7 @@ export type Database = {
           sponsor_flat_url: string | null
           sponsor_link: string | null
           sponsor_name: string | null
+          submitted_at: string | null
           summary: string | null
           tags: string[] | null
           thumbnail_360_url: string | null
@@ -5864,6 +5920,85 @@ export type Database = {
         Args: { p_content_tier: string; p_story_id: string }
         Returns: Json
       }
+      claim_civic_story_for_review: {
+        Args: { p_story_id: string }
+        Returns: undefined
+      }
+      complete_story_ai_review: {
+        Args: {
+          p_findings: Json
+          p_recommendation: string
+          p_story_id: string
+          p_submission_version: number
+        }
+        Returns: undefined
+      }
+      create_contributor_story_draft: {
+        Args: { p_title: string }
+        Returns: string
+      }
+      decide_civic_story_review: {
+        Args: { p_decision: string; p_notes: string; p_story_id: string }
+        Returns: undefined
+      }
+      get_contributor_stories: {
+        Args: never
+        Returns: {
+          ai_recommendation: string | null
+          ai_review_status: string
+          city_name: string | null
+          is_published: boolean | null
+          review_notes: string | null
+          review_status: string | null
+          reviewed_at: string | null
+          revision_notes: string | null
+          revision_requested: boolean | null
+          story_id: string
+          submitted_at: string | null
+          title: string
+          updated_at: string | null
+        }[]
+      }
+      get_contributor_story: {
+        Args: { p_story_id: string }
+        Returns: {
+          ai_findings: Json | null
+          ai_recommendation: string | null
+          ai_review_status: string
+          body: string | null
+          city_id: string | null
+          city_name: string | null
+          is_published: boolean | null
+          review_notes: string | null
+          review_status: string | null
+          reviewed_at: string | null
+          revision_notes: string | null
+          revision_requested: boolean | null
+          story_id: string
+          submitted_at: string | null
+          summary: string | null
+          title: string
+          updated_at: string | null
+        }[]
+      }
+      get_editorial_review_queue: {
+        Args: never
+        Returns: {
+          ai_findings: Json | null
+          ai_recommendation: string | null
+          ai_review_status: string
+          body: string | null
+          city_id: string | null
+          contributor_name: string | null
+          editor_id: string | null
+          review_status: string | null
+          revision_notes: string | null
+          story_id: string
+          submitted_at: string | null
+          summary: string | null
+          title: string
+        }[]
+      }
       publish_story: {
         Args: { city_admin_id: string; story_id: string }
         Returns: undefined
@@ -5912,6 +6047,7 @@ export type Database = {
           sponsor_flat_url: string | null
           sponsor_link: string | null
           sponsor_name: string | null
+          submitted_at: string | null
           summary: string | null
           tags: string[] | null
           thumbnail_360_url: string | null
@@ -6148,6 +6284,19 @@ export type Database = {
       search_reindex_all: { Args: never; Returns: undefined }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      save_contributor_story_draft: {
+        Args: {
+          p_body: string
+          p_story_id: string
+          p_summary?: string | null
+          p_title: string
+        }
+        Returns: undefined
+      }
+      submit_civic_story: {
+        Args: { p_story_id: string }
+        Returns: Json
+      }
       track_ad_click: {
         Args: { placement_id: string; post_id_param?: number }
         Returns: undefined
