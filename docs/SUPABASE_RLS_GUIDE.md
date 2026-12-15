@@ -6,7 +6,10 @@ It is designed for both human contributors and AI agents (Copilot, Workspace) to
 Electrum’s RLS model is built on three principles:
 
 ### 1.1. Public UI must be fully readable.
-All public-facing tables must allow anon SELECT.
+Public-facing tables and explicitly public fields must allow anon SELECT. Editorial
+review data, publication-decision history, private source details, internal notes,
+raw AI output, and other non-public editorial records are not public-facing tables
+and must not receive general anon SELECT access.
 
 ### 1.2. Admin UI must be fully privileged.
 Admin uses the service role, which bypasses RLS.
@@ -63,7 +66,12 @@ For `games`, anon SELECT is limited to the canonical public game columns in
 DATA_MODEL.md §3.14. Legacy ownership and compatibility columns remain unavailable.
 
 ### 3.2. Required anon SELECT policy
-Every public table must have:
+Every public table must have the documented anon SELECT behavior. This does not
+apply to private editorial tables or private columns:
+
+The generic unconditional policy example below is only for a table whose rows are
+all public. It must not be used as the civic-stories visibility rule; story rows
+must remain subject to the publication and safety eligibility contract below.
 
 create policy "Anon read <table>"
 on public.<table>
@@ -89,6 +97,12 @@ Workspace should enforce this across:
 •	civic_relationships
 •	civic_object_page_settings (allowlisted columns only)
 •	story_page_settings (allowlisted columns only)
+
+For civic stories, public row eligibility remains conjunctive:
+`review_status = 'published'`, `is_published = true`, and no active `safety_hold`.
+`is_published` remains the canonical public visibility field but does not override
+the other established gates. AI recommendations, editorial approval, Publication
+Declined, and report existence cannot independently expose a story.
 
 ### 3.3. Required table-level GRANT
 Supabase requires both RLS policies and table-level privileges.
@@ -130,8 +144,12 @@ using (city_id = auth.uid())
 These break public UI.
 
 ### 4.5. Missing policies on new tables
-Workspace should automatically add anon SELECT policies to new public tables.
-Page-settings tables also require explicit column-level grants.
+Workspace must classify a new table and its fields before defining access. Only
+public tables/allowlisted public fields receive anon SELECT. Editorial reviews,
+publication decisions, source ownership/private source details, review credits,
+internal report data, and Editorial Settings are restricted to their authorized
+audiences; they do not inherit public-table policies. Page-settings tables also
+require explicit column-level grants.
 
 ### 4.6. Policies applied to wrong schema
 Electrum uses public. Workspace should verify schema correctness.
@@ -173,8 +191,21 @@ City Admins may INSERT production_units only via RPC during publication (Option 
 ### 6.4. Admin identity mapping
 `admin_users.id` is the row's own primary key. `admin_users.user_id` must equal the linked `auth.users.id`; the legacy `auth_uid` column should remain equal to `user_id` while code still references it. Do not compare `admin_users.id` to the Auth user ID.
 
+### 6.5. Editorial role and data boundaries
+
+These are documentation-level access boundaries, not policy implementation:
+
+- Contributors can view their own review results, publication outcome, and source metadata they own or use on their own story. They cannot publish.
+- The source creator/owner is identified by `contributor_id`. Source metadata may be edited only by its creator, CITY_ADMIN, CEO, or PLATFORM_ADMIN. EDITORs may review/comment but cannot edit source metadata.
+- EDITORs may access story review material needed for the editorial decision, including authorized source details, Media Provenance, AI findings, and feedback. They do not receive the audience-specific Editorial Transparency Report or publication controls.
+- CITY_ADMIN, CEO, and PLATFORM_ADMIN are the authorized Admin audience for full transparency reports. CEO and PLATFORM_ADMIN control global Editorial Settings; CITY_ADMIN retains publication authority.
+- Public readers receive only approved public report fields for an eligible published story. Private sources are labeled `Private Source`; their details, internal notes, raw AI output, and readiness-only metrics remain non-public.
+- `story_reviews` and `publication_decisions` use `admin_users.id`; source ownership uses `contributor_id`. No new editorial table references `profiles` unless explicitly approved.
+
 ## 7. RLS for Each Table
-Workspace should ensure the following tables have anon SELECT:
+Workspace should ensure the following public tables/fields have their documented
+anon SELECT access. This list does not authorize table-wide access where row,
+column, publication, or safety eligibility constraints apply:
 
 City Tables
 •	cities

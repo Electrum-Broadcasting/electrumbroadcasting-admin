@@ -3002,12 +3002,16 @@ export type Database = {
           amount_cents: number
           city_id: string
           civic_story_id: string | null
+          contributor_id: string | null
           created_at: string
           description: string | null
+          editor_admin_id: string | null
           id: string
-          payee_id: string
-          payout_batch_id: string
-          production_unit_id: string | null
+          payee_id: string | null
+          payee_user_id: string
+          payout_batch_id: string | null
+          payout_role: string
+          production_unit_id: string
           status: string
           updated_at: string
         }
@@ -3015,12 +3019,16 @@ export type Database = {
           amount_cents: number
           city_id: string
           civic_story_id?: string | null
+          contributor_id?: string | null
           created_at?: string
           description?: string | null
+          editor_admin_id?: string | null
           id?: string
-          payee_id: string
-          payout_batch_id: string
-          production_unit_id?: string | null
+          payee_id?: string | null
+          payee_user_id: string
+          payout_batch_id?: string | null
+          payout_role: string
+          production_unit_id: string
           status?: string
           updated_at?: string
         }
@@ -3028,12 +3036,16 @@ export type Database = {
           amount_cents?: number
           city_id?: string
           civic_story_id?: string | null
+          contributor_id?: string | null
           created_at?: string
           description?: string | null
+          editor_admin_id?: string | null
           id?: string
-          payee_id?: string
-          payout_batch_id?: string
-          production_unit_id?: string | null
+          payee_id?: string | null
+          payee_user_id?: string
+          payout_batch_id?: string | null
+          payout_role?: string
+          production_unit_id?: string
           status?: string
           updated_at?: string
         }
@@ -3083,6 +3095,20 @@ export type Database = {
           {
             foreignKeyName: "payout_batch_items_payee_id_fkey"
             columns: ["payee_id"]
+            isOneToOne: false
+            referencedRelation: "admin_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payout_batch_items_contributor_id_fkey"
+            columns: ["contributor_id"]
+            isOneToOne: false
+            referencedRelation: "contributors"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payout_batch_items_editor_admin_id_fkey"
+            columns: ["editor_admin_id"]
             isOneToOne: false
             referencedRelation: "admin_users"
             referencedColumns: ["id"]
@@ -3306,18 +3332,19 @@ export type Database = {
           city_budget_id: string | null
           city_id: string
           content_tier: string
-          contributor_payout: number | null
+          contributor_payout: number
           created_at: string
           created_by: string
           description: string | null
           due_date: string | null
-          editor_payout: number | null
-          gross_cost: number | null
+          editor_payout: number
+          gross_cost: number
           id: string
           net_city_cost: number | null
           settled_at: string | null
           sponsor_credit: number | null
           status: string
+          story_id: string
           target_payout_cents: number | null
           title: string
           unit_type: string | null
@@ -3327,18 +3354,19 @@ export type Database = {
           city_budget_id?: string | null
           city_id: string
           content_tier?: string
-          contributor_payout?: number | null
+          contributor_payout: number
           created_at?: string
           created_by: string
           description?: string | null
           due_date?: string | null
-          editor_payout?: number | null
-          gross_cost?: number | null
+          editor_payout: number
+          gross_cost: number
           id?: string
           net_city_cost?: number | null
           settled_at?: string | null
           sponsor_credit?: number | null
           status?: string
+          story_id: string
           target_payout_cents?: number | null
           title: string
           unit_type?: string | null
@@ -3348,18 +3376,19 @@ export type Database = {
           city_budget_id?: string | null
           city_id?: string
           content_tier?: string
-          contributor_payout?: number | null
+          contributor_payout?: number
           created_at?: string
           created_by?: string
           description?: string | null
           due_date?: string | null
-          editor_payout?: number | null
-          gross_cost?: number | null
+          editor_payout?: number
+          gross_cost?: number
           id?: string
           net_city_cost?: number | null
           settled_at?: string | null
           sponsor_credit?: number | null
           status?: string
+          story_id?: string
           target_payout_cents?: number | null
           title?: string
           unit_type?: string | null
@@ -3390,6 +3419,51 @@ export type Database = {
           {
             foreignKeyName: "production_units_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "admin_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_units_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: true
+            referencedRelation: "civic_stories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      publication_rate_cards: {
+        Row: {
+          content_tier: string
+          contributor_payout: number
+          editor_payout: number
+          gross_cost: number
+          is_active: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          content_tier: string
+          contributor_payout: number
+          editor_payout: number
+          gross_cost: number
+          is_active?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          content_tier?: string
+          contributor_payout?: number
+          editor_payout?: number
+          gross_cost?: number
+          is_active?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "publication_rate_cards_updated_by_fkey"
+            columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "admin_users"
             referencedColumns: ["id"]
@@ -4771,6 +4845,15 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_restore_story_visibility: {
+        Args: {
+          p_actor_admin_id: string
+          p_actor_auth_uid: string
+          p_expected_city_id: string
+          p_story_id: string
+        }
+        Returns: Json
+      }
       admin_mutate_civic_artifact: {
         Args: {
           p_actor_admin_id: string
@@ -5773,6 +5856,14 @@ export type Database = {
         Returns: undefined
       }
       publish_scheduled_posts: { Args: never; Returns: undefined }
+      get_available_city_budget: {
+        Args: { p_city_id: string }
+        Returns: number
+      }
+      publish_civic_story: {
+        Args: { p_content_tier: string; p_story_id: string }
+        Returns: Json
+      }
       publish_story: {
         Args: { city_admin_id: string; story_id: string }
         Returns: undefined
@@ -5837,6 +5928,15 @@ export type Database = {
         }
       }
       recalculate_city_budget: { Args: { city_id: string }; Returns: undefined }
+      update_publication_rate: {
+        Args: {
+          p_content_tier: string
+          p_contributor_payout: number
+          p_editor_payout: number
+          p_gross_cost: number
+        }
+        Returns: undefined
+      }
       redeem_points: {
         Args: { p_city_slug: string; p_points: number; p_user_id: string }
         Returns: {

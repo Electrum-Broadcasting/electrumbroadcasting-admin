@@ -1,361 +1,211 @@
 # PUBLICATION_AND_PAYOUT.md
-Electrum Internal Specification — 
-Compatibility: DATA_MODEL.md · EDITORIAL_WORKFLOW.md · RATE_CARD.md 
+
+Electrum Internal Specification. Compatibility: DATA_MODEL.md,
+EDITORIAL_WORKFLOW.md, RATE_CARD.md.
 
 ## 1. Overview
-This document defines how Electrum moves a story from editorial approval to public publication, how production value is recorded through production_units, and how Contributor and Editor payouts are batched, authorized, and disbursed.
-This specification supplements:
-•	EDITORIAL_WORKFLOW.md — governs draft → review → approval
-•	DATA_MODEL.md — governs tables, fields, RLS, RPCs
-Where conflicts exist, DATA_MODEL.md is authoritative on schema; this document is authoritative on workflow.
+
+This target workflow connects editorial approval, publication, production units,
+budget consumption, and payout processing. The accepted policy in
+[PUBLICATION_AND_PAYOUT_DECISIONS.md](PUBLICATION_AND_PAYOUT_DECISIONS.md)
+prevails. This document does not establish that the current deployment implements
+the target; see the [preflight report](../PUBLICATION_AND_PAYOUT_PREFLIGHT_REPORT.md).
 
 ## 2. Roles & Authorities
-Role	Publication Rights	Payout Rights
-Contributor	None	Receives payout for published stories
-Editor	Approves stories only	Receives payout for editing published stories
-City Admin	Publishes approved stories; manages production_units; assembles payout_batches	Cannot authorize disbursement
-CEO	No publication rights	Authorizes payout_batches
-Separation of duties: City Admin assembles batches; CEO authorizes them.
 
-CEO administrative unpublish does not affect production_units or payout_batches.
+| Role | Authority |
+|---|---|
+| Contributor | Receives the Contributor payout; cannot publish. |
+| EDITOR | Reviews and approves stories and receives the Editor payout; cannot publish. |
+| CITY_ADMIN | Publishes approved stories, selects tiers, operates within available budget, and assembles payout batches; cannot set budgets, manage sponsor allocations, or authorize disbursement. |
+| CEO | Sets and allocates budget, maintains reserve, authorizes payout batches, approves retries and financial corrections/exceptions, and governs visibility; cannot publish stories. |
+| PLATFORM_ADMIN | Sets and allocates budget, maintains reserve, approves retries and financial corrections/exceptions, and governs visibility; cannot publish stories or authorize payout batches by virtue of retry authority. |
 
-CEO Administrative Visibility Controls
-The CEO may:
-
-freeze/unfreeze stories
-
-hide/unhide stories
-
-emergency unpublish stories
-
-override City Admin visibility decisions
-
-enforce safety holds
-
-resolve escalations
-
-These actions do not modify editorial publication fields or payout structures.
+Financial exception workflows are out of scope for v1.
 
 ## 3. Publication Lifecycle
+
 ### 3.1 Preconditions for Publication
-A story may be published only if:
-1.	review_status = 'approved' (EDITORIAL WORKFLOW §7)
-2.	city_id references an active city
-3.	City budget has sufficient remaining balance (see §6)
-4.	No legal or safety hold exists
 
-### 3.2 Publication Action (City Admin)
-Publishing a story performs the following atomically:
-1.	Sets review_status = 'published'
-2.	Sets published_at and published_by
-3.	Creates a production_unit with content_tier selected by the City Admin.
-3a. 	Applies RATE_CARD cost and payout fields based on production_unit.content_tier.
-4.	Publication is blocked if civic_stories.safety_hold = true.
-5.	Debits city_budget by production_unit.net_city_cost
-6.	Applies sponsor credit if applicable
-7.	Creates payout_batch_item candidates
-8.	Emits a story.published event
+- The story has `review_status = approved`, an active city, and no legal or safety hold.
+- CITY_ADMIN selects a tier and available city budget is at least its `gross_cost`.
+- The story has not already generated its original financial publication.
 
-### 3.3 Visibility
-Published stories are immediately visible in the city’s public UI.
+### 3.2 Publication Action
 
-### 3.4 Unpublishing
-City Admin may unpublish a story:
-•	review_status reverts to approved
-•	production_unit remains intact
-•	City budget debit is not reversed
-•	If payout_batch_item is still pending, City Admin may remove it with a required note
-•	If payout_batch is already authorized, payout cannot be reversed
+The original CITY_ADMIN publication performs the financial effects atomically:
+
+1. Records publication, including `review_status = published`, `is_published = true`,
+   `published_at`, and `published_by`.
+2. Creates exactly one production unit for the story and captures the selected tier,
+   `gross_cost`, `contributor_payout`, and `editor_payout`.
+3. Increments the city's spent amount by `gross_cost`.
+4. Creates exactly one Pending Contributor payout item for `story.contributor_id`
+   and one Pending Editor payout item for `story.editor_id`, with amounts equal to
+   their respective captured payouts.
+5. Records the publication and tier events, including `story.published`.
+
+Publication does not match sponsors or apply a story-level sponsor credit. Repeated,
+interrupted, or concurrent requests must not duplicate units, items, or budget effects.
+
+### 3.3 Visibility and Unpublishing
+
+Published stories are visible subject to safety and governance controls. CITY_ADMIN
+editorial unpublish can return `review_status` to approved; CEO/PLATFORM_ADMIN
+administrative visibility actions are distinct from editorial publication. Hide,
+unpublish, restore, republish, and other visibility or administrative actions do
+not create a unit, payout item, budget effect, or financial event, and do not void,
+suspend, remove, or block earned compensation. Restoring visibility is not a second
+financial publication. Audit the visibility action separately.
+
+#### Visibility Restoration Invariant
+
+A Story may restore visibility only if `published_at` and `published_by` are
+non-null and a Production Unit already exists linked to that Story. Restoration
+must not create a Production Unit or payout items, debit city budget, create a
+financial event, or modify `published_at` or `published_by`.
 
 ## 4. Production Economy
-### 4.1 What is a production_unit?
-A production_unit is the financial record created at publication time. It defines:
-•	id uuid not null default gen_random_uuid (),
-•	city_id uuid not null,
-•	city_budget_id uuid null,
-•	created_by uuid not null,
-•	title text not null,
-•	description text null,
-•	unit_type text null,
-•	gross_cost bigint null,
-•	net_city_cost bigint null,
-•	sponsor_credit bigint null,
-•	target_payout_cents bigint null,
-•	contributor_payout bigint null,
-•	editor_payout bigint null,
-•	status text not null default 'open'::text,
-•	content_tier — Required tier classification ('standard' | 'feature' | 'investigation') determining cost and payout fields.
-•	due_date date null,
-•	created_at timestamp with time zone not null default now(),
-•	updated_at timestamp with time zone not null default now(),
-•	settled_at timestamp with time zone null,
 
-### 4.2 Schema (Aligned with DATA_MODEL.md)
-Field	Description
-gross_cost	Total cost of the story
-sponsor_credit	Amount covered by sponsor allocation
-net_city_cost	gross_cost − sponsor_credit
-contributor_payout	Contributor’s share
-editor_payout	Editor’s share
-status	open or submitted or editor_approved or city_published or rejected or unpublishable
-settled_at	Timestamp when payout is fully completed
+### 4.1 Production Unit
 
-### 4.3 Cost Calculation 
-Electrum v1 uses a fixed rate card per city.  (See: RATE_CARD.MD)
-Invariant: gross_cost = contributor_payout + editor_payout
-Cost calculation is driven by production_unit.content_tier according to RATE_CARD.md.
+A production unit is the financial record created by original publication. Each unit
+belongs to exactly one story; each story may create at most one unit. No retry,
+restore, visibility action, republish, or administrative action can create another.
+Publication batches may contain multiple units.
 
-### 4.4 Sponsor Credit 
-Sponsor credit is applied only if:
-•	sponsor allocation exists
-•	no soft-cancel note is present on the allocation
-•	sponsor allocation matches the story’s city
-Sponsor credit reduces city budget debit, not payee payouts.
+### 4.2 Financial Record and Lifecycle
+
+The unit preserves `gross_cost`, `contributor_payout`, and `editor_payout` at
+publication; these values are the historical financial record and do not change
+when rates change. The unit states are Created (publication occurred), Batched
+(included in an approved payout batch), and Settled (all associated items are Paid).
+Transitions only move forward; Settled is final. A unit remains Batched while any
+item is unpaid, including failed items awaiting retry.
+
+The earlier preflight observed legacy `net_city_cost` and `sponsor_credit` fields and
+did not establish a deployed story foreign key. These observations are not the target
+cost model or proof of the required linkage.
+
+### 4.3 Cost Calculation
+
+`Publication Cost = gross_cost = contributor_payout + editor_payout`.
+The selected tier determines the values from the configured rate card.
+
+### 4.4 Sponsorship
+
+Sponsors fund city operations, not individual stories. CEO/PLATFORM_ADMIN
+administratively allocate budget informed by city sponsorship revenue. Publication
+consumes available city budget only and performs no sponsor matching or individual
+balance consumption.
 
 ## 5. Payout Batching
-### 5.1 Batch Creation 
-City Admin manually creates batches:
-1.	City Admin clicks Create Payout Batch
-2.	System sweeps all pending payout_batch_items
-3.	Batch enters status = 'pending'
-4.	CEO is notified
-No schedules. No windows. No automation.
+
+### 5.1 Batch Creation
+
+CITY_ADMIN manually assembles payout batches for the city; a batch can group items
+from multiple production units. Items exist from publication, before batch inclusion.
+The existing workflow describes manual batch creation, CEO notification, and no
+automated schedules or windows.
 
 ### 5.2 CEO Authorization
-CEO reviews:
-•	total amount
-•	item count
-•	city
-•	period
-CEO authorizes or rejects the entire batch.
 
-### 5.3 Stripe Disbursement 
-Upon authorization:
-1.	Batch enters processing
-2.	Each payout_batch_item triggers a Stripe Transfer
-3.	Items become paid or failed
-4.	When all items are terminal, batch becomes completed
-5.	production_unit.status becomes city_published
+CEO reviews and authorizes or rejects the batch. CEO alone authorizes payout batches.
+CEO or PLATFORM_ADMIN may approve a failed-item retry, but retry approval does not
+grant batch authorization.
+
+### 5.3 Payment and Retry
+
+Initially a Pending item becomes Authorized when included in a CEO-approved batch.
+A successful payment makes it Paid; an unsuccessful attempt makes it Failed.
+After CEO or PLATFORM_ADMIN approves retry, Failed may return to Authorized for a
+future batch. Retry uses the existing item: no additional item or unit is created.
+The unit remains Batched until both items are Paid, then becomes Settled.
+
+Existing payout workflow documentation describes Stripe transfers, connected payee
+accounts, and sufficient platform balance. Batch rejection, provider processing,
+and retry execution must preserve the authority, item-count, and settlement rules;
+they are not evidence that the deployed system already enforces them.
 
 ## 6. City Budget Enforcement
-### 6.1 Schema (Aligned with DATA_MODEL.md)
-  Table: city_budget
-  id uuid not null default gen_random_uuid (),
-  city_id uuid not null,
-  fiscal_year integer not null,
-  period_label text null,
-  total_budget_cents bigint not null,
-  allocated_cents bigint not null default 0,
-  spent_amount_cents bigint not null default 0,
-  remaining_cents bigint GENERATED ALWAYS as ((total_budget_cents - allocated_cents)) STORED COMPUTED Derived column; do not write directly.
-  status text not null default 'active'::text,
-  created_by uuid not null,
-  created_at timestamp with time zone not null default now(),
-  updated_at timestamp with time zone not null default now(),
 
-### 6.2 Budget Check at Publication
-If remaining_amount_cents < net_city_cost:
-•	Publication is blocked
-•	City Admin receives a shortfall error
-No overage policies in v1.
+CEO/PLATFORM_ADMIN set total and allocated budgets and control reserve. CITY_ADMIN
+cannot change budget ceilings or allocations.
 
-## 7. Sponsor Allocation Rules 
-### 7.1 v1 Schema (Aligned with DATA_MODEL.md)
-Field	Description
-city_id	City scope
-sponsor_id	Sponsor
-amount_cents	Total allocation
-notes	Optional notes
+- `available_budget_cents = allocated_budget_cents - spent_amount_cents`.
+- `organizational_reserve_cents = total_budget_cents - allocated_budget_cents`.
+- Publication requires `available_budget_cents >= gross_cost`.
+- On publication, `spent_amount_cents` increases by `gross_cost`; total and
+  allocated budgets do not change directly.
 
-### 7.2 v1 Sponsor Credit Logic
-Sponsor credit is applied only if:
-•	allocation.status = active
-•	allocation.city_id = story.city_id
-Credit amount:
-sponsor_credit = MIN(allocation.amount_cents_remaining, gross_cost)
-Allocation counters update:
-•	allocated_cents increases
-•	remaining allocation decreases
+If budget is insufficient, publication is blocked and CITY_ADMIN receives a
+shortfall error. Available budget and reserve are distinct; legacy field names or
+computed columns must not be assumed to implement these definitions.
 
-## 8. Stripe Payout Flow (v1)
-### 8.1 Requirements
-•	Payees must have connected Stripe accounts
-•	Electrum must have sufficient balance
+## 7. Sponsorship Revenue
 
-### 8.2 Flow
-1.	CEO authorizes batch
-2.	Batch enters processing
-3.	Stripe transfers execute
-4.	Items become paid or failed
-5.	Batch becomes completed
-6.	production_unit becomes settled
+Sponsor revenue contributes to city budget calculations through administrative
+allocation. CITY_ADMIN cannot create, modify, delete, or change the rules for sponsor
+allocations and sees available budget rather than individual sponsor balances during
+publication. The administrative accounting mapping to existing records is not
+verified; no story-level matching or sponsor counter is part of publication.
 
-### 8.3 Failure Handling
-•	Failed items remain failed
-•	City Admin may re queue failed items into a new batch
+## 8. Payout and Failure Handling
 
-## 9. Edge Cases & Guardrails
-### 9.1 No Self Publishing
-City Admin cannot publish without Editor approval.
+The two role-based items originate at publication and remain eligible despite
+visibility changes. Pending → Authorized → Paid or Failed describes initial
+processing; an approved retry permits Failed → Authorized → future batch. Only Paid
+items satisfy production-unit settlement. Batch outcomes must not cause a unit with
+an unpaid item to become Settled.
 
-### 9.2 Duplicate Publication
-Publishing an already published story returns a conflict error.
+## 9. Edge Cases & Audit
 
-#### 9.3 Deleted Payees
-If payee account is deleted, payout_batch_item becomes failed.
+- Editorial approval does not itself publish or create financial effects.
+- Duplicate publication requests must not duplicate any financial effects.
+- A failed or unavailable payee does not permit a second payout item for that role.
+- Values are in USD cents.
+- Publication and editorial unpublication use `story_published` and
+  `story_unpublished` in `admin_action_logs`; production and tier events use
+  `production_unit_created` and `tier_selected`. Safety holds use the safety domain.
+  Visibility actions are recorded separately and do not create financial events.
 
-### 9.4 Currency
-All values stored in USD cents.
-
-### 9.5 Audit Trail
-Required audit behavior: City Admin publication and editorial unpublication record
-`story_published` and `story_unpublished` in `admin_action_logs` with
-`domain = editorial`, `entity_type = civic_stories`, and the Story ID. Related
-production and tier events use `production_unit_created` and `tier_selected`.
-Safety holds use the `safety` domain and `safety_hold_placed` /
-`safety_hold_lifted`.
-
-This is the target contract, not a claim that the current UI enforces it. The
-repository still has direct Story saves that can change `is_published` without an
-audit record; see DATA_MODEL.md §14.3.
+These are target audit requirements, not proof that existing mutation paths comply.
+See DATA_MODEL.md §14.3 for observed gaps.
 
 ## 10. Glossary
 
-| Term                    | Definition                                                            |
-|-------------------------|-----------------------------------------------------------------------|
-| `production_unit`       | Financial record created at publication capturing cost splits         |
-| `payout_batch`          | A grouped collection of payout items authorized in one CEO action     |
-| `payout_batch_item`     | A single payee line within a batch representing one production split  |
-| `city_budget`           | Per-city, per-fiscal-period budget tracking gross publication spend    |
-| `sponsor_allocation`    | A sponsor's pre-committed credit applied to reduce city budget debits |
-| `gross_cost`            | Total story cost before sponsor credit                                |
-| `net_city_cost`         | Cost charged to city budget after sponsor credit                      |
-| `sponsor_credit`        | Portion of gross cost covered by a matched sponsor allocation         |
-| `platform_fee`          | Electrum's retained portion of each story's gross cost                |
-| `overage_policy`        | City-level rule governing behavior when budget balance is insufficient |
-| `stripe_batch_id`       | Stripe Transfer Group ID linking all transfers in one payout batch    |
-| `fiscal_period`         | Budget accounting period (e.g., `"2026-Q3"`)                          |
-| `content_tier`          | Story classification driving rate card lookups                        |
-| `platform_suspense`     | Holding ledger for funds with no valid payee                          |
+| Term | Meaning |
+|---|---|
+| `production_unit` | Financial record of one story's original publication. |
+| `payout_batch` | Group of payout items subject to CEO authorization. |
+| `payout_batch_item` | One of exactly two role-based payables for a unit. |
+| `city_budget` | City-period budget with allocated, spent, and available amounts. |
+| `gross_cost` | Publication Cost and sum of Contributor and Editor payouts. |
+| `sponsor_allocation` | Administrative city sponsorship allocation, not story credit. |
+| `content_tier` | Classification used to select configured publication rates. |
 
 ## 11. Publication Queue
 
-### 11.1 Purpose
-The Publication Queue is the ordered list of civic_stories with review_status = approved
-awaiting City Admin publication. This section defines the queue's behavior, ordering, and
-City Admin interaction model.
+Editor-approved stories enter the city-scoped queue, ordered by `reviewed_at`, and
+leave it on publication or safety hold. CITY_ADMIN sees the story, Contributor,
+Editor, review time, tier, and available-budget indicator against estimated
+`gross_cost`. CITY_ADMIN selects a tier before publication; the tier is recorded and
+logged as `tier_selected`. Publication enforces the review, safety, and budget gates
+and returns a specific error for a failed precondition. Queue and publication audit
+requirements are described in DATA_MODEL.md §14.3.
 
-### 11.2 Queue Population
-- A story enters the queue when an Editor sets review_status = approved
-  (EDITORIAL_WORKFLOW.md §7).
-- Stories are ordered by reviewed_at ascending (oldest approval first).
-- A story exits the queue when City Admin publishes it (review_status = published) or
-  places it on a safety hold.
-- Unpublished stories re-enter the queue at their original reviewed_at position.
-
-### 11.3 City Admin View
-City Admins see only stories scoped to their city_id. The queue displays:
-- Story title
-- Contributor name (contributor_id → admin_users)
-- Editor name (editor_id → admin_users)
-- reviewed_at timestamp
-- Assigned content tier (if pre-selected)
-- Budget availability indicator (remaining_cents vs. estimated net_city_cost)
-
-### 11.4 Tier Selection at Publication
-City Admin must select a content tier (standard | feature | investigation) before the
-publish action can execute. Tier selection determines gross_cost, contributor_payout, and
-editor_payout per RATE_CARD.md §3. Tier cannot be changed after the production_unit is
-created.
-City Admin must select a content_tier before publication. Tier selection is persisted to production_units.content_tier and logged as tier_selected.
-
-### 11.5 Publication Gate
-The system enforces all preconditions defined in §3.1 at the moment of the publish action.
-If any precondition fails, publication is blocked and the City Admin receives a specific
-error (BUDGET_SHORTFALL, SAFETY_HOLD_ACTIVE, REVIEW_STATUS_MISMATCH).
-Publication is blocked when safety_hold = true.
-
-### 11.6 Audit
-All queue interactions must be written to `admin_action_logs`, using
-`domain = editorial` and `entity_type = civic_stories` for publication actions,
-and `domain = safety` for safety holds. Required Story action names and current
-implementation gaps are documented in DATA_MODEL.md §14.3.
-
----
+An editorially unpublished story may re-enter the queue at its original
+`reviewed_at` position. Visibility restoration must not be treated as a new
+financial publication, even if the story is visible in the queue.
 
 ## 12. Budget & Sponsors
 
-### 12.1 Purpose
-This section provides an operational reference for City Admins and the CEO on how
-city_budget and sponsor_allocations interact with the publication and payout lifecycle.
-It supplements §6 (City Budget Enforcement) and §7 (Sponsor Allocation Rules) with
-workflow-level operational rules.
+A city budget covers its fiscal period; draft budgets are not spendable, active
+budgets support publication, and closed periods accept no new publication debits.
+Publication checks and debits available budget as defined in §6. CEO/PLATFORM_ADMIN
+administer city funding and reserve; sponsor allocations are not attached to
+individual stories during publication.
 
-### 12.2 city_budget Lifecycle
-A city_budget record covers one fiscal period (fiscal_year + period_label).
-
-| Status | Meaning                                                                                 |
-|--------|-----------------------------------------------------------------------------------------|
-| draft  | Budget created but not yet active; no publication charges may be applied                |
-| active | Budget is live; publications debit spent_amount_cents                                   |
-| closed | Period ended; no new debits allowed; existing payout_batches may still complete         |
-
-Only one city_budget per city_id may have status = 'active' at a time.
-
-### 12.3 Budget Debit at Publication
-When City Admin executes the publish action:
-1. System checks remaining_cents ≥ net_city_cost (§6.2).
-2. On success, spent_amount_cents is incremented by net_city_cost.
-3. remaining_cents is GENERATED ALWAYS AS (total_budget_cents - allocated_cents) and is
-   never written directly (DATA_MODEL.md §3, city_budget). Do not write to this column.
-4. recalculate_city_budget(city_id) RPC may be called to recompute allocated_cents and
-   spent_amount_cents from source records after any manual correction.
-
-### 12.4 sponsor_allocation Interaction
-Sponsor credits reduce net_city_cost and therefore the city budget debit. They do not
-affect contributor_payout or editor_payout (RATE_CARD.md §4).
-
-Allocation matching rules (v1):
-- No soft-cancel note is present on the allocation record.
-- allocation.city_id must equal story.city_id.
-- sponsor_credit = MIN(allocation.amount_cents_remaining, gross_cost).
-- allocation.allocated_cents increments by sponsor_credit on application.
-
-The system applies sponsor credit automatically during the atomic publish action (§3.2
-step 5). City Admin does not manually select or apply sponsor credit.
-
-### 12.5 Payout Batch and Budget Relationship
-Each payout_batch must reference a city_budget via city_budget_id. A payout_batch may
-only be created against a city_budget with status = 'active' (enforced via RPC).
-
-When a batch reaches status = 'paid':
-- All production_unit records referenced by items in the batch record settled_at.
-- production_unit.status transitions to city_published (DATA_MODEL.md §3).
-
-### 12.6 City Admin Permissions on sponsor_allocations
-- City Admins may SELECT sponsor_allocations for their city to view available credit,
-  check allocation balance, and verify remaining capacity before publication.
-- City Admins may NOT INSERT, UPDATE, or DELETE sponsor_allocations.
-  Sponsor allocation management (creation, modification, cancellation) is a CEO-level
-  operation (DATA_MODEL.md §3, sponsor_allocations RLS Notes).
-- During the publish action, the system automatically identifies and applies any matching
-  active allocation for the story's city_id. This is system-executed; City Admin does
-  not manually apply or select sponsor credit.
-- City Admins may NOT authorize payout disbursement (CEO only, per §2 Role table).
-- City Admins may NOT UPDATE city_budget fields directly; counters are system-maintained
-  via trigger or RPC (DATA_MODEL.md §7.5.d).
-
-### 12.7 Audit
-All budget-affecting events generate entries in admin_action_logs with domain = budget.
-This includes:
-
-| Event                           | action string logged              |
-|---------------------------------|-----------------------------------|
-| Publication debit applied       | story_published                   |
-| Sponsor credit applied          | sponsor_credit_applied            |
-| Payout batch created            | payout_batch_created              |
-| Payout batch item added         | payout_batch_item_added           |
-| Payout batch item removed       | payout_batch_item_removed         |
-| Payout batch authorized by CEO  | payout_batch_authorized           |
-| Payout batch rejected by CEO    | payout_batch_rejected             |
-
+Payout processing does not debit publication budget a second time. Publication
+debits and payout authorization must be auditable; a visibility action must not
+produce a sponsor-credit or other financial event.

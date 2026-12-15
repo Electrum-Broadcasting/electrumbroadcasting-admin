@@ -76,9 +76,7 @@ export default function NewStoryPage() {
           setSponsorAltText={setSponsorAltText} sponsorLink={""} setSponsorLink={function (value: string): void {
             throw new Error("Function not implemented.");
           } }        />
-        <StoryPublishForm isPublished={false} setIsPublished={function (value: boolean): void {
-          throw new Error("Function not implemented.");
-        } } />
+        <StoryPublishForm isPublished={false} />
       </div>
     </>
   );

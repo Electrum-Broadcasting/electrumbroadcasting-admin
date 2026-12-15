@@ -68,6 +68,9 @@ A sponsor module displayed on Story Pages.
 Appears in the right rail or footer depending on layout.  
 Non‑intrusive, ADA‑compliant, and visually aligned with editorial content.
 
+Placement is display only: sponsors fund city operations, not individual stories.
+Story publication does not select sponsors or apply sponsor credits.
+
 **Rendering Requirements:**  
 - Sponsor name  
 - Optional sponsor logo
@@ -174,7 +177,7 @@ Placements are created when a campaign is created (status = `draft`).
 - `slot_name`  
 
 ### **6.3 Optional Fields**
-- `page_id` (for single-story sponsorship)  
+- `page_id` (for a single-story display placement; not story funding)
 - `asset_type` (inferred from page_type)
 
 ### **6.4 Creative Asset Mapping**

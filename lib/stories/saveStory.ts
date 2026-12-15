@@ -46,9 +46,6 @@ export async function saveStory({
   sponsorLink,
   sponsorAltText,
 
-  // Publish
-  isPublished,
-
   // Unified relationships
   existingRelationships,
   protection,
@@ -75,7 +72,6 @@ export async function saveStory({
   sponsorName: string;
   sponsorLink: string;
   sponsorAltText: string;
-  isPublished: boolean;
   existingRelationships: any;
   protection?: StoryProtectionCallbacks;
 }) {
@@ -107,7 +103,6 @@ export async function saveStory({
       sponsor_link: sponsorLink,
       sponsor_alt_text: sponsorAltText,
 
-      is_published: isPublished,
     })
     .eq("id", storyId);
 

@@ -52,15 +52,20 @@ export async function moderateStory(
   if (!canModerateStory(admin.role, operation) || !story.city_id || !canAccessCity(admin, story.city_id)) {
     throw new ModerationError("Forbidden", 403);
   }
-  const { data, error: rpcError } = await service.rpc("admin_moderate_story", {
+  const actor = {
     p_story_id: storyId,
     p_expected_city_id: story.city_id,
     p_actor_admin_id: admin.id,
     p_actor_auth_uid: admin.auth_uid,
-    p_operation: operation,
-    p_reason: typeof reason === "string" ? reason : null,
-    p_reference_log_id: typeof referenceLogId === "string" ? referenceLogId : null,
-  });
+  };
+  const { data, error: rpcError } = operation === "restore_visibility"
+    ? await service.rpc("admin_restore_story_visibility", actor)
+    : await service.rpc("admin_moderate_story", {
+        ...actor,
+        p_operation: operation,
+        p_reason: typeof reason === "string" ? reason : null,
+        p_reference_log_id: typeof referenceLogId === "string" ? referenceLogId : null,
+      });
   if (rpcError) {
     console.error("Story moderation failed:", rpcError);
     throw new ModerationError("Story moderation failed or could not be confirmed; refresh before retrying", 500);

@@ -1,7 +1,7 @@
 import type { AdminRole } from "./types";
 
 export const STORY_OPERATIONS = [
-  "unpublish", "emergency_unpublish", "hide", "place_hold",
+  "unpublish", "emergency_unpublish", "hide", "restore_visibility", "place_hold",
   "lift_hold", "escalate", "resolve_escalation",
 ] as const;
 
@@ -24,10 +24,10 @@ export function isStoryOperation(value: unknown): value is StoryOperation {
 
 export function canModerateStory(role: AdminRole, operation: StoryOperation): boolean {
   if (role === "CITY_ADMIN") {
-    return ["unpublish", "hide", "place_hold", "lift_hold", "escalate"].includes(operation);
+    return ["unpublish", "hide", "restore_visibility", "place_hold", "lift_hold", "escalate"].includes(operation);
   }
   if (role === "CEO" || role === "PLATFORM_ADMIN") {
-    return ["emergency_unpublish", "hide", "place_hold", "lift_hold", "resolve_escalation"].includes(operation);
+    return ["emergency_unpublish", "hide", "restore_visibility", "place_hold", "lift_hold", "resolve_escalation"].includes(operation);
   }
   return false;
 }

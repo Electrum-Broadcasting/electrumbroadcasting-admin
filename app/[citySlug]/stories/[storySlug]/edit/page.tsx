@@ -56,6 +56,7 @@ function EditStoryForm({
   const [loading, setLoading] = useState(true);
   const [cityId, setCityId] = useState<string | null>(null);
   const [storyId, setStoryId] = useState<string | null>(null);
+  const [previouslyPublished, setPreviouslyPublished] = useState(false);
   const [relationshipLoadError, setRelationshipLoadError] = useState<string | null>(null);
   const [baselineReady, setBaselineReady] = useState(false);
   const [storyRowBaseline, setStoryRowBaseline] = useState<string | null>(null);
@@ -181,6 +182,7 @@ function EditStoryForm({
       }
 
       setStoryId(story.id);
+      setPreviouslyPublished(story.published_at !== null || story.published_by !== null);
 
       // Populate fields
       setTitle(story.title);
@@ -359,7 +361,6 @@ function EditStoryForm({
         sponsor_link: sponsorLink,
         sponsor_alt_text: sponsorAltText,
 
-        is_published: isPublished,
         is_frozen: isFrozen,
       };
 
@@ -580,7 +581,45 @@ function EditStoryForm({
 
       <StoryPublishForm
         isPublished={isPublished}
-        setIsPublished={setIsPublished}
+        previouslyPublished={previouslyPublished}
+        storyId={storyId}
+        cityId={cityId}
+        canPublish
+        canSubmit={
+          protection.ready &&
+          storyRowDraft === storyRowBaseline &&
+          relationshipDraft === relationshipBaseline &&
+          !operationBusy &&
+          protection.adapter.canStartSave()
+        }
+        onPublished={() => {
+          const publishedDraft = storyDraftKey({
+            title,
+            slug,
+            summary,
+            body,
+            category,
+            tags,
+            year,
+            dateRange,
+            neighborhood,
+            hero360Url,
+            thumbnail360Url,
+            neighborhood360Url,
+            sponsor360Url,
+            sponsorFlatUrl,
+            sponsorName,
+            sponsorLink,
+            sponsorAltText,
+            isPublished: true,
+            isFrozen,
+          });
+          protection.adapter.confirmDraft("story-row", publishedDraft);
+          setStoryRowBaseline(publishedDraft);
+          setIsPublished(true);
+          setPreviouslyPublished(true);
+          router.refresh();
+        }}
       />
 
       {/* Frozen checkbox */}

@@ -77,7 +77,7 @@ function CreateStoryForm({ params }: { params: { citySlug: string } }) {
   const [sponsorAltText, setSponsorAltText] = useState("");
 
   // Publish
-  const [isPublished, setIsPublished] = useState(false);
+  const [isPublished] = useState(false);
   const [isFrozen, setIsFrozen] = useState(false);
 
   // Relationships
@@ -274,8 +274,6 @@ function CreateStoryForm({ params }: { params: { citySlug: string } }) {
         sponsor_link: sponsorLink,
         sponsor_alt_text: sponsorAltText,
 
-        // Publish
-        is_published: isPublished,
         is_frozen: isFrozen,
       };
 
@@ -497,7 +495,6 @@ function CreateStoryForm({ params }: { params: { citySlug: string } }) {
 
       <StoryPublishForm
         isPublished={isPublished}
-        setIsPublished={setIsPublished}
       />
 
       {/* Frozen checkbox */}

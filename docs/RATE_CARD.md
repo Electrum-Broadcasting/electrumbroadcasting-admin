@@ -2,11 +2,11 @@
 Compatibility: DATA_MODEL.md · EDITORIAL_WORKFLOW.md · PUBLICATION_AND_PAYOUT.md 
 
 ## 1. Purpose
-This document defines Electrum’s content tiers, gross costs, and payout splits for Contributors and Editors. The rate card is the authoritative source for calculating:
+This document records Electrum’s content tiers, gross costs, and payout splits for Contributors and Editors. The configured rate card supplies:
 •	production_unit.gross_cost
 •	production_unit.contributor_payout
 •	production_unit.editor_payout
-•	production_unit.net_city_cost (after sponsor credit)
+•	Publication Cost, which equals `production_unit.gross_cost`
 
 production_units.content_tier stores the selected tier ('standard' | 'feature' | 'investigation') and determines all cost and payout fields.
 
@@ -62,11 +62,10 @@ Invariant: gross_cost = contributor_payout + editor_payout
 
 These values are applied to production_units based on production_units.content_tier during the publication action.
 
-## 4. Sponsor Credit Interaction (v1)
-Sponsor credit reduces city budget debit, not payee payouts.
-Code
-net_city_cost = gross_cost − sponsor_credit
-Contributor and Editor payouts remain unchanged regardless of sponsor involvement.
+## 4. Sponsorship and City Budget (v1)
+Sponsors fund city operations, not individual stories. Publication performs no
+sponsor matching or credit application and consumes available city budget equal to
+`gross_cost`. Contributor and Editor payouts are the configured tier amounts.
 
 ## 5. Image Compensation (v1)
 Images submitted by Contributors are treated as supporting assets for the story.
@@ -84,14 +83,13 @@ City Admins provide 360° images separately; these are not part of Contributor c
 •	Tier selection occurs at publication time and is persisted to production_units.content_tier. Tier selection is logged as tier_selected.
 •	Tier selection may be changed only before publication.
 •	Once a production_unit is created, tier and payouts are frozen.
+•	The production unit preserves `gross_cost`, `contributor_payout`, and
+  `editor_payout` as the historical financial record; later rate changes do not
+  alter those amounts.
 
 ## 7. Revision Policy
-Rate card changes require:
-1.	Approval from Electrum Platform Engineering
-2.	Approval from Electrum Finance
-3.	Update to corporate revenue model
-4.	Update to Contributor and Editor agreements
-5.	Update to this file (RATE_CARD.md)
-Workspace reads this file to enforce payout logic; changes must be coordinated.
-End of RATE_CARD.md Maintained by: Electrum Platform Engineering & Finance Review cycle: Quarterly or upon major rate changes
+Rates are configuration, not code. CEO and PLATFORM_ADMIN may adjust rates through
+an administrative interface; CITY_ADMIN cannot modify them. Coordinate applicable
+financial, agreement, and documentation updates with a rate change. This file records
+the published v1 values; it is not asserted to be the runtime enforcement source.
 

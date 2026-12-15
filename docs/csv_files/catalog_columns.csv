@@ -1,0 +1,510 @@
+Environment:
+Production
+
+Generated:
+2026-12-14 14:36 PST
+
+Read-only catalog export
+for Phase 0 verification.
+
+table_name,column_name,data_type,is_nullable,column_default
+ad_clicks_DEPRECATED,id,uuid,NO,gen_random_uuid()
+ad_clicks_DEPRECATED,creative_id,uuid,NO,null
+ad_clicks_DEPRECATED,placement_id,uuid,NO,null
+ad_clicks_DEPRECATED,user_id,uuid,YES,null
+ad_clicks_DEPRECATED,occurred_at,timestamp with time zone,YES,now()
+ad_creatives_DEPRECATED,id,uuid,NO,gen_random_uuid()
+ad_creatives_DEPRECATED,campaign_id,uuid,NO,null
+ad_creatives_DEPRECATED,media_asset_id,uuid,YES,null
+ad_creatives_DEPRECATED,headline,text,YES,null
+ad_creatives_DEPRECATED,body,text,YES,null
+ad_creatives_DEPRECATED,call_to_action,text,YES,null
+ad_creatives_DEPRECATED,destination_url,text,YES,null
+ad_creatives_DEPRECATED,created_at,timestamp with time zone,YES,now()
+ad_creatives_DEPRECATED,updated_by,uuid,YES,null
+ad_impressions_DEPRECATED,id,uuid,NO,gen_random_uuid()
+ad_impressions_DEPRECATED,creative_id,uuid,NO,null
+ad_impressions_DEPRECATED,placement_id,uuid,NO,null
+ad_impressions_DEPRECATED,user_id,uuid,YES,null
+ad_impressions_DEPRECATED,occurred_at,timestamp with time zone,YES,now()
+ad_slots_DEPRECATED,id,uuid,NO,gen_random_uuid()
+ad_slots_DEPRECATED,name,text,NO,null
+ad_slots_DEPRECATED,position,text,NO,null
+ad_slots_DEPRECATED,width,integer,NO,300
+ad_slots_DEPRECATED,height,integer,NO,250
+ad_slots_DEPRECATED,description,text,YES,null
+ad_slots_DEPRECATED,created_at,timestamp with time zone,YES,now()
+ad_slots_DEPRECATED,updated_by,uuid,YES,null
+admin_action_logs,id,uuid,NO,gen_random_uuid()
+admin_action_logs,actor_user_id,uuid,YES,null
+admin_action_logs,actor_admin_id,uuid,YES,null
+admin_action_logs,actor_role,text,NO,null
+admin_action_logs,action,text,NO,null
+admin_action_logs,domain,text,NO,null
+admin_action_logs,entity_type,text,YES,null
+admin_action_logs,entity_id,uuid,YES,null
+admin_action_logs,target_user_id,uuid,YES,null
+admin_action_logs,metadata,jsonb,YES,null
+admin_action_logs,ip_address,inet,YES,null
+admin_action_logs,user_agent,text,YES,null
+admin_action_logs,created_at,timestamp with time zone,NO,now()
+admin_override_logs,id,uuid,NO,gen_random_uuid()
+admin_override_logs,admin_id,uuid,YES,null
+admin_override_logs,target_type,text,NO,null
+admin_override_logs,target_id,text,NO,null
+admin_override_logs,action,text,NO,null
+admin_override_logs,metadata,jsonb,YES,'{}'::jsonb
+admin_override_logs,created_at,timestamp with time zone,YES,now()
+admin_override_logs,city_id,uuid,YES,null
+admin_users,id,uuid,NO,gen_random_uuid()
+admin_users,user_id,uuid,YES,null
+admin_users,email,text,NO,null
+admin_users,role,text,NO,null
+admin_users,city_ids,ARRAY,YES,'{}'::uuid[]
+admin_users,created_at,timestamp with time zone,YES,now()
+admin_users,updated_at,timestamp with time zone,YES,now()
+admin_users,primary_city_slug,text,YES,null
+admin_users,status,text,NO,'active'::text
+admin_users,password_hash,text,YES,null
+admin_users,auth_uid,text,YES,null
+admin_users,updated_by,uuid,YES,null
+ai_response_cache,id,uuid,NO,gen_random_uuid()
+ai_response_cache,cache_key,text,NO,null
+ai_response_cache,response,text,NO,null
+ai_response_cache,city_name,text,YES,null
+ai_response_cache,user_id,text,YES,null
+ai_response_cache,tokens_used,integer,YES,0
+ai_response_cache,created_at,timestamp with time zone,YES,now()
+ai_response_cache,updated_at,timestamp with time zone,YES,now()
+ai_usage_logs,id,uuid,NO,gen_random_uuid()
+ai_usage_logs,user_id,text,NO,null
+ai_usage_logs,city_name,text,YES,null
+ai_usage_logs,model,text,NO,null
+ai_usage_logs,tokens_used,integer,YES,0
+ai_usage_logs,cost_estimate,numeric,YES,0
+ai_usage_logs,endpoint,text,NO,null
+ai_usage_logs,metadata,jsonb,YES,'{}'::jsonb
+ai_usage_logs,created_at,timestamp with time zone,YES,now()
+audit_logs,id,uuid,NO,gen_random_uuid()
+audit_logs,actor_user_id,uuid,YES,null
+audit_logs,action,text,NO,null
+audit_logs,entity_type,text,YES,null
+audit_logs,entity_id,uuid,YES,null
+audit_logs,metadata,jsonb,YES,null
+audit_logs,created_at,timestamp with time zone,YES,now()
+cities,id,uuid,NO,gen_random_uuid()
+cities,name,text,NO,null
+cities,founded_year,integer,YES,null
+cities,latitude,double precision,YES,null
+cities,longitude,double precision,YES,null
+cities,created_at,timestamp with time zone,YES,now()
+cities,updated_at,timestamp with time zone,YES,now()
+cities,incorporated_year,integer,YES,null
+cities,slug,text,NO,null
+cities,domain,text,NO,null
+cities,state_province,text,YES,null
+cities,country,text,YES,null
+cities,color_primary,text,YES,null
+cities,color_secondary,text,YES,null
+cities,motion_style,text,YES,null
+cities,status,text,NO,'active'::text
+cities,electrum_year,integer,YES,null
+cities,electrum_year_label,text,YES,null
+cities,is_primary,boolean,YES,null
+cities,primary_temporal_layer_id,uuid,YES,null
+cities,hero_image_url,text,YES,null
+cities,population,integer,YES,null
+cities,updated_by,uuid,YES,null
+city_brand_settings,id,uuid,NO,gen_random_uuid()
+city_brand_settings,city_id,uuid,NO,null
+city_brand_settings,homepage_tagline,text,YES,null
+city_brand_settings,homepage_subtitle,text,YES,null
+city_brand_settings,created_at,timestamp with time zone,YES,now()
+city_brand_settings,updated_at,timestamp with time zone,YES,now()
+city_brand_settings,hero_title,text,YES,null
+city_brand_settings,hero_subtitle,text,YES,null
+city_brand_settings,hero_cta_text,text,YES,null
+city_brand_settings,hero_cta_link,text,YES,null
+city_brand_settings,social_youtube,text,YES,null
+city_brand_settings,social_facebook,text,YES,null
+city_brand_settings,social_instagram,text,YES,null
+city_brand_settings,social_bluesky,text,YES,null
+city_brand_settings,slideshow_asset_ids,ARRAY,YES,'{}'::uuid[]
+city_brand_settings,accessibility,jsonb,YES,'{}'::jsonb
+city_brand_settings,child_safety,jsonb,YES,'{}'::jsonb
+city_brand_settings,logo,jsonb,YES,'{}'::jsonb
+city_brand_settings,description,text,YES,null
+city_brand_settings,summary,text,YES,null
+city_brand_settings,pages,jsonb,YES,'[]'::jsonb
+city_brand_settings,updated_by,uuid,YES,null
+city_brand_settings,status,text,NO,'published'::text
+city_budget,id,uuid,NO,gen_random_uuid()
+city_budget,city_id,uuid,NO,null
+city_budget,fiscal_year,integer,NO,null
+city_budget,period_label,text,YES,null
+city_budget,total_budget_cents,bigint,NO,null
+city_budget,allocated_cents,bigint,NO,0
+city_budget,spent_amount_cents,bigint,NO,0
+city_budget,remaining_amount_cents,bigint,YES,null
+city_budget,status,text,NO,'active'::text
+city_budget,created_by,uuid,NO,null
+city_budget,created_at,timestamp with time zone,NO,now()
+city_budget,updated_at,timestamp with time zone,NO,now()
+city_design_system,id,uuid,NO,gen_random_uuid()
+city_design_system,draft_theme,jsonb,YES,null
+city_design_system,updated_at,timestamp with time zone,YES,null
+city_design_system,published_theme,jsonb,YES,null
+city_design_system,city_id,uuid,YES,null
+city_design_system,updated_by,uuid,YES,null
+city_feature_toggles,id,uuid,NO,gen_random_uuid()
+city_feature_toggles,city_id,uuid,NO,null
+city_feature_toggles,feature_name,text,NO,null
+city_feature_toggles,enabled,boolean,NO,false
+city_feature_toggles,created_at,timestamp with time zone,YES,now()
+city_feature_toggles,updated_at,timestamp with time zone,YES,now()
+city_feature_toggles,updated_by,uuid,YES,null
+city_freeze_events,id,uuid,NO,gen_random_uuid()
+city_freeze_events,city_id,uuid,NO,null
+city_freeze_events,reason_code,text,NO,null
+city_freeze_events,notes,text,YES,null
+city_freeze_events,issued_by_user_id,uuid,YES,null
+city_freeze_events,start_at,timestamp with time zone,YES,now()
+city_freeze_events,end_at,timestamp with time zone,YES,null
+city_freeze_events,created_at,timestamp with time zone,YES,now()
+city_freeze_events,updated_by,uuid,YES,null
+city_navigation,id,uuid,NO,gen_random_uuid()
+city_navigation,city_id,uuid,NO,null
+city_navigation,nav_links,jsonb,NO,'{}'::jsonb
+city_navigation,created_at,timestamp with time zone,NO,now()
+city_navigation,updated_at,timestamp with time zone,NO,now()
+city_navigation,updated_by,uuid,YES,null
+city_prompts,id,integer,NO,nextval('city_prompts_id_seq'::regclass)
+city_prompts,domain,text,NO,null
+city_prompts,city_name,text,NO,null
+city_prompts,system_prompt,text,NO,null
+city_prompts,created_at,timestamp without time zone,YES,now()
+city_prompts,updated_by,uuid,YES,null
+city_safety_settings,id,uuid,NO,gen_random_uuid()
+city_safety_settings,city_id,uuid,NO,null
+city_safety_settings,local_rules_json,jsonb,YES,'{}'::jsonb
+city_safety_settings,created_at,timestamp with time zone,YES,now()
+city_safety_settings,updated_at,timestamp with time zone,YES,now()
+city_safety_settings,updated_by,uuid,YES,null
+civic_artifacts,id,uuid,NO,gen_random_uuid()
+civic_artifacts,city_id,uuid,YES,null
+civic_artifacts,title,text,NO,null
+civic_artifacts,artifact_type,text,NO,null
+civic_artifacts,description,text,YES,null
+civic_artifacts,media_url,text,YES,null
+civic_artifacts,year,integer,YES,null
+civic_artifacts,created_at,timestamp with time zone,YES,now()
+civic_artifacts,updated_at,timestamp with time zone,YES,now()
+civic_artifacts,is_published,boolean,NO,false
+civic_artifacts,slug,text,YES,null
+civic_artifacts,city_slug,text,YES,null
+civic_artifacts,hero_image_url,text,YES,null
+civic_artifacts,hero_360_url,text,YES,null
+civic_artifacts,media_urls,ARRAY,YES,null
+civic_artifacts,tags,ARRAY,YES,null
+civic_artifacts,related_event_ids,ARRAY,YES,null
+civic_artifacts,updated_by,uuid,YES,null
+civic_artifacts,ingestion_source,text,YES,null
+civic_artifacts,ingestion_metadata,jsonb,YES,null
+civic_artifacts,status,text,NO,'pending'::text
+civic_entities,id,uuid,NO,gen_random_uuid()
+civic_entities,city_id,uuid,YES,null
+civic_entities,name,text,NO,null
+civic_entities,entity_type,text,NO,null
+civic_entities,roles,text,YES,null
+civic_entities,description,text,YES,null
+civic_entities,birth_year,integer,YES,null
+civic_entities,death_year,integer,YES,null
+civic_entities,created_at,timestamp with time zone,YES,now()
+civic_entities,updated_at,timestamp with time zone,YES,now()
+civic_entities,is_published,boolean,NO,false
+civic_entities,summary,text,YES,null
+civic_entities,slug,text,YES,null
+civic_entities,hero_image_url,text,YES,null
+civic_entities,hero_360_url,text,YES,null
+civic_entities,media_urls,ARRAY,YES,null
+civic_entities,tags,ARRAY,YES,null
+civic_entities,year,integer,YES,null
+civic_entities,era_id,uuid,YES,null
+civic_entities,thumbnail_url,text,YES,null
+civic_entities,updated_by,uuid,YES,null
+civic_entities,ingestion_source,text,YES,null
+civic_entities,ingestion_metadata,jsonb,YES,null
+civic_entities,status,text,NO,'pending'::text
+civic_eras,id,uuid,NO,gen_random_uuid()
+civic_eras,city_id,uuid,YES,null
+civic_eras,name,text,NO,null
+civic_eras,description,text,YES,null
+civic_eras,start_year,integer,YES,null
+civic_eras,end_year,integer,YES,null
+civic_eras,created_at,timestamp with time zone,YES,now()
+civic_eras,updated_at,timestamp with time zone,YES,now()
+civic_eras,is_published,boolean,NO,false
+civic_eras,slug,text,YES,null
+civic_eras,updated_by,uuid,YES,null
+civic_eras,ingestion_source,text,YES,null
+civic_eras,ingestion_metadata,jsonb,YES,null
+civic_eras,status,text,NO,'pending'::text
+civic_events,id,uuid,NO,gen_random_uuid()
+civic_events,city_id,uuid,YES,null
+civic_events,name,text,NO,null
+civic_events,event_type,text,NO,null
+civic_events,description,text,YES,null
+civic_events,start_date,date,YES,null
+civic_events,end_date,date,YES,null
+civic_events,severity,text,YES,null
+civic_events,casualties,integer,YES,null
+civic_events,economic_impact,numeric,YES,null
+civic_events,created_at,timestamp with time zone,YES,now()
+civic_events,updated_at,timestamp with time zone,YES,now()
+civic_events,is_published,boolean,NO,false
+civic_events,slug,text,YES,null
+civic_events,tags,ARRAY,YES,null
+civic_events,thumbnail_360_url,text,YES,null
+civic_events,updated_by,uuid,YES,null
+civic_events,ingestion_source,text,YES,null
+civic_events,ingestion_metadata,jsonb,YES,null
+civic_events,status,text,NO,'pending'::text
+civic_media_attachments,id,uuid,NO,gen_random_uuid()
+civic_media_attachments,city_id,uuid,NO,null
+civic_media_attachments,civic_object_id,uuid,NO,null
+civic_media_attachments,civic_object_type,text,NO,null
+civic_media_attachments,media_asset_id,uuid,NO,null
+civic_media_attachments,role,text,NO,null
+civic_media_attachments,is_primary,boolean,NO,false
+civic_media_attachments,display_order,integer,NO,0
+civic_media_attachments,alt_text,text,YES,null
+civic_media_attachments,caption,text,YES,null
+civic_media_attachments,is_decorative,boolean,NO,false
+civic_media_attachments,created_by,uuid,YES,null
+civic_media_attachments,created_at,timestamp with time zone,NO,now()
+civic_moments,id,uuid,NO,gen_random_uuid()
+civic_moments,title,text,NO,null
+civic_moments,city_id,uuid,YES,null
+civic_moments,created_at,timestamp with time zone,YES,now()
+civic_moments,updated_at,timestamp with time zone,YES,now()
+civic_moments,is_published,boolean,NO,false
+civic_moments,slug,text,YES,null
+civic_moments,moment_time,timestamp with time zone,NO,null
+civic_moments,thumbnail_360_url,text,YES,null
+civic_moments,inline_360_urls,ARRAY,YES,null
+civic_moments,body,text,YES,null
+civic_moments,updated_by,uuid,YES,null
+civic_moments,ingestion_source,text,YES,null
+civic_moments,ingestion_metadata,jsonb,YES,null
+civic_moments,status,text,NO,'pending'::text
+civic_neighborhoods,id,uuid,NO,gen_random_uuid()
+civic_neighborhoods,city_id,uuid,NO,null
+civic_neighborhoods,name,text,NO,null
+civic_neighborhoods,slug,text,NO,null
+civic_neighborhoods,description,text,YES,null
+civic_neighborhoods,created_at,timestamp with time zone,YES,now()
+civic_neighborhoods,updated_at,timestamp with time zone,YES,now()
+civic_neighborhoods,is_published,boolean,NO,false
+civic_neighborhoods,updated_by,uuid,YES,null
+civic_neighborhoods,ingestion_source,text,YES,null
+civic_neighborhoods,ingestion_metadata,jsonb,YES,null
+civic_neighborhoods,status,text,NO,'pending'::text
+civic_object_page_settings,id,uuid,NO,gen_random_uuid()
+civic_object_page_settings,city_id,uuid,NO,null
+civic_object_page_settings,civic_object_id,uuid,NO,null
+civic_object_page_settings,civic_object_type,text,NO,null
+civic_object_page_settings,show_nearby_map,boolean,NO,true
+civic_object_page_settings,show_related_stories,boolean,NO,true
+civic_object_page_settings,show_media_gallery,boolean,NO,true
+civic_object_page_settings,show_sponsor_bar,boolean,NO,true
+civic_object_page_settings,seo_title,text,YES,null
+civic_object_page_settings,seo_description,text,YES,null
+civic_object_page_settings,canonical_url,text,YES,null
+civic_object_page_settings,og_image_url,text,YES,null
+civic_object_page_settings,enable_vr_button,boolean,NO,true
+civic_object_page_settings,enable_ar_button,boolean,NO,false
+civic_object_page_settings,updated_by,uuid,YES,null
+civic_object_page_settings,updated_at,timestamp with time zone,NO,now()
+civic_object_suggestions,id,uuid,NO,gen_random_uuid()
+civic_object_suggestions,object_type,text,NO,null
+civic_object_suggestions,object_id,uuid,NO,null
+civic_object_suggestions,suggestion_type,text,NO,null
+civic_object_suggestions,payload,jsonb,NO,null
+civic_object_suggestions,created_at,timestamp with time zone,NO,now()
+civic_places,id,uuid,NO,gen_random_uuid()
+civic_places,city_id,uuid,YES,null
+civic_places,name,text,NO,null
+civic_places,place_type,text,YES,null
+civic_places,description,text,YES,null
+civic_places,latitude,numeric,YES,null
+civic_places,longitude,numeric,YES,null
+civic_places,year_built,integer,YES,null
+civic_places,year_demolished,integer,YES,null
+civic_places,created_at,timestamp with time zone,YES,now()
+civic_places,updated_at,timestamp with time zone,YES,now()
+civic_places,is_published,boolean,YES,false
+civic_places,neighborhood,text,YES,null
+civic_places,slug,text,YES,null
+civic_places,updated_by,uuid,YES,null
+civic_places,ingestion_source,text,YES,null
+civic_places,ingestion_metadata,jsonb,YES,null
+civic_places,status,text,YES,'pending'::text
+civic_relationships,id,uuid,NO,gen_random_uuid()
+civic_relationships,from_type,text,NO,null
+civic_relationships,from_id,uuid,NO,null
+civic_relationships,to_type,text,NO,null
+civic_relationships,to_id,uuid,NO,null
+civic_relationships,created_at,timestamp with time zone,YES,now()
+civic_stories,id,uuid,NO,gen_random_uuid()
+civic_stories,title,text,NO,null
+civic_stories,body,text,YES,null
+civic_stories,summary,text,YES,null
+civic_stories,author_name,text,YES,null
+civic_stories,published_at,timestamp with time zone,YES,null
+civic_stories,city_id,uuid,YES,null
+civic_stories,created_at,timestamp with time zone,YES,now()
+civic_stories,updated_at,timestamp with time zone,YES,now()
+civic_stories,slug,text,YES,null
+civic_stories,category,text,YES,null
+civic_stories,city,text,YES,null
+civic_stories,year,integer,YES,null
+civic_stories,tags,ARRAY,YES,null
+civic_stories,image_description,text,YES,null
+civic_stories,related_place_ids,ARRAY,YES,null
+civic_stories,related_entity_ids,ARRAY,YES,null
+civic_stories,related_moment_ids,ARRAY,YES,null
+civic_stories,date_range,text,YES,null
+civic_stories,neighborhood,text,YES,null
+civic_stories,cross_city_links,ARRAY,YES,null
+civic_stories,entities,ARRAY,YES,null
+civic_stories,is_published,boolean,YES,false
+civic_stories,is_frozen,boolean,YES,false
+civic_stories,contributor_id,uuid,YES,null
+civic_stories,review_status,text,YES,null
+civic_stories,review_notes,text,YES,null
+civic_stories,editor_id,uuid,YES,null
+civic_stories,reviewed_at,timestamp with time zone,YES,null
+civic_stories,revision_requested,boolean,YES,null
+civic_stories,revision_notes,text,YES,null
+civic_stories,revision_submitted_at,timestamp with time zone,YES,null
+civic_stories,flag_reason,text,YES,null
+civic_stories,hero_360_url,text,YES,null
+civic_stories,thumbnail_360_url,text,YES,null
+civic_stories,neighborhood_360_url,text,YES,null
+civic_stories,inline_360_urls,ARRAY,YES,null
+civic_stories,sponsor_360_url,text,YES,null
+civic_stories,sponsor_flat_url,text,YES,null
+civic_stories,sponsor_name,text,YES,null
+civic_stories,sponsor_link,text,YES,null
+civic_stories,sponsor_alt_text,text,YES,null
+civic_stories,hero_image_url,text,YES,null
+civic_stories,related_event_ids,ARRAY,YES,null
+civic_stories,updated_by,uuid,YES,null
+civic_stories,safety_hold,boolean,NO,false
+civic_stories,safety_hold_notes,text,YES,null
+civic_stories,published_by,uuid,YES,null
+civic_stories_admin,id,uuid,YES,null
+civic_stories_admin,title,text,YES,null
+civic_stories_admin,primary_city_id,uuid,YES,null
+civic_stories_admin,is_published,boolean,YES,null
+civic_stories_admin,is_frozen,boolean,YES,null
+civic_stories_public,id,uuid,YES,null
+civic_stories_public,title,text,YES,null
+civic_stories_public,body,text,YES,null
+civic_stories_public,summary,text,YES,null
+civic_stories_public,author_name,text,YES,null
+civic_stories_public,contributor_id,uuid,YES,null
+civic_stories_public,primary_city_id,uuid,YES,null
+civic_stories_public,slug,text,YES,null
+civic_stories_public,category,text,YES,null
+civic_stories_public,city,text,YES,null
+civic_stories_public,year,integer,YES,null
+civic_stories_public,tags,ARRAY,YES,null
+civic_stories_public,image_description,text,YES,null
+civic_stories_public,related_place_ids,jsonb,YES,null
+civic_stories_public,related_entity_ids,jsonb,YES,null
+civic_stories_public,related_moment_ids,jsonb,YES,null
+civic_stories_public,date_range,text,YES,null
+civic_stories_public,neighborhood,text,YES,null
+civic_stories_public,cross_city_links,jsonb,YES,null
+civic_stories_public,entities,jsonb,YES,null
+civic_stories_public,is_published,boolean,YES,null
+civic_stories_public,is_frozen,boolean,YES,null
+civic_stories_public,created_at,timestamp with time zone,YES,null
+civic_stories_public,updated_at,timestamp with time zone,YES,null
+contributors,id,uuid,NO,gen_random_uuid()
+contributors,auth_user_id,uuid,YES,null
+contributors,display_name,text,NO,null
+contributors,email,text,NO,null
+contributors,avatar_url,text,YES,null
+contributors,bio,text,YES,null
+contributors,city_id,uuid,YES,null
+contributors,is_active,boolean,YES,true
+contributors,created_at,timestamp with time zone,YES,now()
+contributors,updated_at,timestamp with time zone,YES,now()
+contributors,updated_by,uuid,YES,null
+contributors,deleted_at,timestamp with time zone,YES,null
+contributors,deleted_by,uuid,YES,null
+creative_assets,asset_id,uuid,NO,gen_random_uuid()
+creative_assets,sponsor_id,uuid,NO,null
+creative_assets,campaign_id,uuid,NO,null
+creative_assets,asset_type,text,NO,null
+creative_assets,asset_url,text,NO,null
+creative_assets,metadata,jsonb,NO,'{}'::jsonb
+creative_assets,created_at,timestamp with time zone,NO,now()
+creative_assets,updated_at,timestamp with time zone,NO,now()
+event_eras,id,uuid,NO,gen_random_uuid()
+event_eras,event_id,uuid,YES,null
+event_eras,era_id,uuid,YES,null
+event_eras,created_at,timestamp with time zone,YES,now()
+flag_events,id,uuid,NO,gen_random_uuid()
+flag_events,content_item_id,uuid,NO,null
+flag_events,user_id,uuid,NO,null
+flag_events,city_id,uuid,NO,null
+flag_events,reason,text,NO,null
+flag_events,created_at,timestamp with time zone,NO,now()
+flag_events,entity_type,text,YES,null
+flag_events,entity_id,uuid,YES,null
+flag_events,metadata,jsonb,YES,'{}'::jsonb
+fraud_contributor_state,fraud_score,integer,YES,0
+fraud_contributor_state,last_signal_at,timestamp with time zone,YES,null
+fraud_contributor_state,last_rule_hit_at,timestamp with time zone,YES,null
+fraud_contributor_state,last_rule_id,uuid,YES,null
+fraud_contributor_state,locked,boolean,YES,false
+fraud_contributor_state,locked_reason,text,YES,null
+fraud_contributor_state,locked_at,timestamp with time zone,YES,null
+fraud_contributor_state,updated_at,timestamp with time zone,YES,now()
+fraud_contributor_state,contributor_id,uuid,YES,null
+fraud_contributor_state,city_id,uuid,YES,null
+fraud_contributor_state,fraud_level,text,YES,null
+fraud_contributor_state,signal_count,integer,YES,0
+fraud_contributor_state,latest_story_id,uuid,YES,null
+fraud_contributor_state,updated_by,uuid,YES,null
+fraud_rules,id,uuid,NO,gen_random_uuid()
+fraud_rules,label,text,NO,null
+fraud_rules,description,text,YES,null
+fraud_rules,applies_to_signal_type,text,NO,null
+fraud_rules,threshold_count,integer,NO,null
+fraud_rules,threshold_window_minutes,integer,NO,null
+fraud_rules,severity,text,YES,'medium'::text
+fraud_rules,enabled,boolean,YES,true
+fraud_rules,created_at,timestamp with time zone,YES,now()
+fraud_rules,updated_at,timestamp with time zone,YES,now()
+fraud_rules,city_id,uuid,YES,null
+fraud_rules,action,text,YES,null
+fraud_rules,score_impact,integer,YES,0
+fraud_rules,rule_type,text,YES,'signal_threshold'::text
+fraud_rules,updated_by,uuid,YES,null
+fraud_signals,id,uuid,NO,gen_random_uuid()
+fraud_signals,user_id,uuid,YES,null
+fraud_signals,city_id,uuid,YES,null
+fraud_signals,signal_type,text,NO,null
+fraud_signals,signal_value,numeric,YES,null
+fraud_signals,created_at,timestamp with time zone,YES,now()
+fraud_signals,severity,text,YES,'low'::text
+fraud_signals,score_impact,integer,YES,1
+fraud_signals,metadata,jsonb,YES,'{}'::jsonb
+fraud_signals,reviewed,boolean,YES,false
+game_scores,id,uuid,NO,gen_random_uuid()
+game_scores,user_id,uuid,NO,null
+game_scores,game_id,uuid,NO,null

@@ -24,7 +24,7 @@
 
 ## 1. Overview
 
-Electrum operates a two-tier editorial system. **Editors** own content quality — they review submissions, request revisions, approve, or reject stories. **City Admins** own final publication authority and manage all financial and budget objects introduced in DATA-MODEL v4 (`production_units`, `payout_batches`, `payout_batch_items`, ‘city_budget`, `sponsor_allocations`).
+Electrum operates a two-tier editorial system. **Editors** own content quality — they review submissions, request revisions, approve, or reject stories. **City Admins** own final publication authority and operate within approved city budgets. CEO/PLATFORM_ADMIN set and allocate budgets; CEO authorizes payout batches.
 
 **Core constraint:** Editors can never transition a story to `published`. Only City Admins
 can execute the final publish action after an Editor has set `review_status = approved`.
@@ -96,18 +96,19 @@ Editorial unpublish remains the sole authority of City Admins.
 |-------------------------------------------|---------------------------------------------------------------------|
 | Publish an approved story                 | Only valid when `review_status = approved`                          |
 | Unpublish a live story                    | Reverts to `review_status = approved` pending re-publish decision   |
-| Create / edit / delete `production_units` | v4 object; scoped to their city                                     |
-| Create / close `payout_batches`           | Must reference valid `production_units`                             |
-| Add / remove `payout_batch_items`         | Line items within an open `payout_batch`                            |
-| Set and adjust `city_budget`              | Budget ceiling for their city                                       |
-| Manage `sponsor_allocations`              | Assign sponsor funds to stories or production units                 |
+| Create a `production_unit` through publication | Exactly one for the original story publication |
+| Assemble `payout_batches`                | CEO authorizes payout batches                                       |
+| Operate within `city_budget`             | Cannot set, change, or reallocate budget ceilings or allocations   |
+| View available budget                    | No individual sponsor balances during publication                   |
 | Override `review_status` (emergency)      | Audit log entry required; restricted to `rejected` or `unpublishable` overrides only |
 
 ---
 
 ## 3. Story Lifecycle States
 
-submitted → in_review → revision_requested → in_review (loop) → approved → published → rejected → unpublishable
+`review_status` remains the canonical editorial workflow state. `is_published` remains the canonical public visibility state. No parallel `editorial_status` state machine is introduced. Draft and AI Editorial Ready are UI/recommendation labels, not new `review_status` values.
+
+The editorial path is submitted → in_review → revision_requested → in_review (loop) → approved or rejected. CITY_ADMIN publication follows approval; it is not an Editor state transition. Publication Declined is a separate CITY_ADMIN decision and is not a new editorial status.
 
 | `review_status`      | Set By      | Meaning                                                                 |
 |----------------------|-------------|-------------------------------------------------------------------------|
@@ -115,9 +116,9 @@ submitted → in_review → revision_requested → in_review (loop) → approved
 | `in_review`          | Editor      | An Editor has opened and is actively reviewing                          |
 | `revision_requested` | Editor      | Editor has returned the story to the contributor with notes              |
 | `approved`           | Editor      | Editor has passed the story; ready for City Admin to publish             |
-| `rejected`           | Editor      | Story does not meet standards; contributor notified; case closed         |
+| `rejected`           | Editor      | Editorial rejection; contributor is notified and may appeal               |
 | `unpublishable`      | Editor      | Story cannot be published for structural/legal/policy reasons (see §8)  |
-| `published`          | City Admin  | Story is live; `production_units` may now be attached                   |
+| `published`          | City Admin  | Story is live when `is_published = true` and all public eligibility gates pass |
 
 ---
 
@@ -127,6 +128,7 @@ submitted → in_review → revision_requested → in_review (loop) → approved
 - Contributor creates a story record with all required metadata fields populated.
 - System sets `review_status = submitted` and records `submitted_at`.
 - `revision_requested` defaults to `false`; `revision_notes` is null.
+- AI review follows submission and produces findings/recommendations without changing `review_status` or making the story public.
 
 ### 4.2 Assignment
 - Stories enter the city's editorial queue ordered by `submitted_at` ascending.
@@ -134,14 +136,20 @@ submitted → in_review → revision_requested → in_review (loop) → approved
 - A story cannot be simultaneously claimed by two Editors. Claiming is atomic.
 
 ### 4.3 Submission Validation (system-enforced)
-A story is rejected at submission if any of the following are true:
+Submission is blocked if any of the following are true:
 - Required metadata fields are empty (title, body, contributor ID, city ID).
-- Story body is below the minimum word threshold configured per city.
+- Story body is below the minimum word threshold configured in global Editorial Settings.
 - Contributor account is suspended or unverified.
+
+Editorial thresholds are platform-wide in v1. City-specific editorial thresholds and overrides are not supported.
 
 ---
 
 ## 5. Stage 2 — Editor Review
+
+After AI review completes, the Editor considers the story, authorized source details, source verification states, Media Provenance, AI findings, and Contributor-submitted evidence. AI output is advisory; it neither approves nor rejects a story and does not determine truth.
+
+Sources are reusable first-class entities linked to stories. Source ownership is identified by `contributor_id`; only the source creator, CITY_ADMIN, CEO, and PLATFORM_ADMIN may edit source metadata. EDITORs may review/comment but do not edit sources. Verification states are `pending`, `verified`, `private`, `unverifiable`, and `rejected`; private is not verified. The published story uses a stable source snapshot, so later source edits do not change its report.
 
 ### 5.1 Review Checklist (non-exhaustive; policy document governs)
 Editors evaluate:
@@ -188,6 +196,8 @@ review_status = "revision_requested" revision_requested = true revision_notes = 
 On the 3rd returned revision without resolution:
 - Editors and City Admins will manage revision cycle limits manually.
 
+Revision Required is not appealable; the Contributor's path is revise and resubmit.
+
 ---
 
 ## 7. Stage 4 — Approval
@@ -195,10 +205,10 @@ On the 3rd returned revision without resolution:
 ### 7.1 Approval Criteria (all must be satisfied)
 1. Story passes all review checklist items (§5.1).
 2. No open revision requests (`revision_requested = false`).
-3. Story body meets city-configured word minimum.
+3. Story body meets the platform-wide word minimum in Editorial Settings.
 4. No active legal hold on the contributor or story.
-5. Sponsor conflict check passes — no `sponsor_allocations` record links a story sponsor
-   to a story subject in a conflicted manner (system flag; Editor confirms clearance).
+5. Applicable editorial conflicts of interest are reviewed. Publication does not
+   link sponsor allocations to individual stories.
 
 ### 7.2 Fields Written on Approval
 
@@ -232,8 +242,7 @@ met standards after reasonable effort, or the topic is no longer timely.
 
 review_status = "rejected" review_notes = "<reason for rejection — required; shown to contributor>" reviewed_at = <UTC timestamp>
 
-A rejected story is **closed**. It cannot re-enter the queue unless City Admin explicitly
-reactivates it (creates a new submission record referencing `original_story_id`).
+A rejected story is an EDITOR editorial outcome and may be appealed. An appeal request does not itself change `review_status`; reconsideration remains within editorial decision authority. Rejected must not be used to represent CITY_ADMIN Publication Declined.
 
 ---
 
@@ -274,82 +283,70 @@ Before publishing, City Admin confirms:
 - [ ] `revision_requested = false`
 - [ ] safety_hold = false
 - [ ] No active legal hold (system flag)
-- [ ] `city_budget` has sufficient remaining capacity if story is linked to a `production_unit`
-- [ ] Any `sponsor_allocations` attached to this story are in `active` status
+- [ ] Available city budget is at least the selected tier's `gross_cost`
+- [ ] No active safety hold; editorial approval does not override safety controls
 
 ### 9.2 Publication Action
 
-City Admin executes publish; system writes:
+City Admin executes the separate publication decision only after EDITOR approval. On original publication, the system sets `review_status = published`, `is_published = true`, and records `published_at` and `published_by`. It creates one production unit and exactly one Contributor and one Editor payout item, and increases spent amount by `gross_cost`. Publication performs no sponsor matching.
 
-review_status = "published" published_at = <UTC timestamp> published_by = <city_admin_id>
+If City Admin chooses Publication Declined, the decision and required reason/notes are recorded separately from editorial review. The story is not published; `is_published` remains false and `review_status` remains the existing approved editorial outcome. Publication Declined may be appealed. An appeal request does not itself change visibility or editorial status.
 
 No Editor fields are modified at publication time.
 
-### 9.3 Post-Publication: Production Unit Attachment
+### 9.3 Publication: Production Unit
 
-During publication, City Admin may attach a `production_unit` to the story:
-
-production_units: story_id = <story.id> city_id = <city.id> 
-unit_type = "story" | "photo" | "caption" | "city_update" 
-unit_rate = <decimal> contributor_id = <contributor.id> 
-payout_batch_id = <payout_batch.id> // assigned when batch is created/open status = "pending" | "batched" | "paid"
-
-`production_units` are the billing record for a published story. They must not be created
-before `review_status = published`.
+The original publication creates a `production_unit` for exactly one story; a story
+may create at most one unit. It preserves the tier and gross, Contributor, and Editor
+amounts. The Contributor item is payable to `story.contributor_id`, the Editor item
+to `story.editor_id`; no additional payout item is permitted. A unit cannot be
+created before publication or duplicated by retries or later visibility actions.
 
 ### 9.4 Unpublishing
 
 City Admin may unpublish a live story:
 - `review_status` reverts to `approved`.
 - `published_at` and `published_by` are preserved in audit log.
-- Associated `production_unit` is set to `status = suspended` pending City Admin action.
-- Active `payout_batch_items` referencing the story are flagged for review; payout is
-  blocked until the story is re-published or the item is removed from the batch.
-- Unpublishing does not modify production_unit.content_tier.
+- The production unit, tier, payout eligibility and items, and budget debit remain intact.
+- Hide, unpublish, restore, and republish create no additional unit, payout item,
+  budget effect, or financial event; restoring visibility is not a new financial publication.
 
 ---
 
 ## 10. Secondary Object Management 
 
-All objects in this section are **City Admin only**. Editors have read-only visibility
-where noted.
+Authority varies by object. CITY_ADMIN operates within approved budget and assembles
+batches; CEO/PLATFORM_ADMIN administer budgets and CEO authorizes payout batches.
 
 ### 10.1 `city_budget`
 
-city_budget: city_id : FK → cities fiscal_period : string (e.g. "2026-Q3") total_budget : decimal allocated : decimal // sum of sponsor_allocations.amount for period spent : decimal // sum of payout_batch_items.amount for period remaining : computed (total_budget - spent)
-
-- City Admin sets `total_budget` at the start of each fiscal period.
-- `allocated` and `spent` are system-computed; never written directly.
-- A `production_unit` cannot be attached to a story if `city_budget.remaining < unit_rate`.
-- Editors may view `remaining` as a read-only field in the editorial dashboard.
+- CEO/PLATFORM_ADMIN set total budget and allocated budget and maintain reserve.
+- Available budget equals allocated budget minus spent amount; reserve equals total
+  budget minus allocated budget.
+- Publication requires available budget at least equal to `gross_cost`, and increases
+  spent amount by `gross_cost`. CITY_ADMIN cannot change budget ceilings.
 
 ### 10.2 `sponsor_allocations`
 
-sponsor_allocations: id : uuid PK city_id : FK → cities sponsor_id : FK → sponsors story_id : FK → stories (nullable; null = city-level allocation) amount : decimal valid_from : date valid_until : date
-
-- City Admin creates allocations before or after story submission; linking to a story
-  is optional.
-- A story-linked allocation in `active` status must be cleared or cancelled before that
-  story can be `rejected` or `unpublishable` (system warning; City Admin override allowed
-  with audit log).
-- Editors see sponsor name (read-only) on stories with an active allocation to perform
-  conflict-of-interest checks.
+- Sponsors fund city operations, not individual stories. CEO/PLATFORM_ADMIN administer
+  budget allocation informed by sponsorship revenue.
+- Publication does not select or match sponsors or consume individual sponsor
+  balances. CITY_ADMIN cannot create, modify, delete, or change allocation rules.
 
 ### 10.3 `payout_batches`
 
-payout_batches: id : uuid PK city_id : FK → cities status : "open" | "submitted" | "processing" | "paid" | "failed" period_start : date period_end : date created_by : FK → city_admins submitted_at : timestamp (nullable) paid_at : timestamp (nullable)
-
-- City Admin opens a batch for a fiscal period and adds items.
-- A batch moves from `open` → `submitted` when City Admin submits for processing.
-- Only `open` batches accept new `payout_batch_items`.
+- City Admin assembles batches; CEO authorizes or rejects them.
+- A batch can include items from multiple production units. Retry approval by CEO
+  or PLATFORM_ADMIN does not grant payout-batch authorization.
 
 ### 10.4 `payout_batch_items`
 
-payout_batch_items: id : uuid PK payout_batch_id : FK → payout_batches production_unit_id : FK → production_units contributor_id : FK → contributors amount : decimal // typically = production_unit.unit_rate status : "pending" | "approved" | "paid" | "rejected"
-
-- Items are added automatically when a `production_unit` is assigned a `payout_batch_id`.
-- An item is `blocked` if the referenced story is unpublished after batching.
-- `amount` must not exceed `city_budget.remaining` at time of item creation.
+- Original publication creates exactly one Pending Contributor item and one Pending
+  Editor item for the production unit. No additional item is permitted.
+- CEO batch approval authorizes initial payment; Paid means successful payment and
+  Failed means an unsuccessful attempt. CEO/PLATFORM_ADMIN may approve Failed →
+  Authorized for a future batch. A unit stays Batched until both items are Paid.
+- Visibility changes do not block or remove earned payout items.
 
 ---
 
@@ -395,9 +392,8 @@ payout_batch_items: id : uuid PK payout_batch_id : FK → payout_batches product
 |----------------------------------------|-------------------|--------------------------------------------------------|
 | Story stuck in `in_review` > SLA limit | City Admin        | Reassign to another Editor via admin console            |
 | Revision limit reached                 | Editor + City Admin | Editor must take terminal action; City Admin notified  |
-| `payout_batch_item` blocked by unpublish | City Admin      | Re-publish story or remove item from batch manually    |
-| `sponsor_allocation` conflict warning  | Editor (flag) + City Admin (resolve) | City Admin cancels/modifies allocation    |
-| `city_budget.remaining` insufficient   | City Admin        | Increase budget ceiling or defer production unit       |
+| Payment attempt fails                  | CEO / PLATFORM_ADMIN | Approve retry as appropriate; unit stays Batched until both items are Paid |
+| Available budget insufficient          | City Admin        | Defer publication or request a budget decision from CEO / PLATFORM_ADMIN |
 | Emergency override of `unpublishable`  | City Admin        | Audit log written; legal review recommended            |
 | Duplicate submission detected          | System → Editor   | Editor rejects duplicate; links canonical story ID     |
 | Safety hold active                     | City Admin	     | Lift safety_hold or resolve safety concern before publishing |

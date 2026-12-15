@@ -1,0 +1,286 @@
+Environment:
+Production
+
+Generated:
+2026-12-14 14:36 PST
+
+Read-only catalog export
+for Phase 0 verification.
+
+schemaname,tablename,policyname,permissive,roles,cmd,qual,with_check
+public,ad_clicks_DEPRECATED,CEO and platform_admin see all clicks,PERMISSIVE,{authenticated},SELECT,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))",null
+public,ad_creatives_DEPRECATED,CEO and platform_admin manage all creatives,PERMISSIVE,{authenticated},ALL,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))","((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,ad_impressions_DEPRECATED,CEO and platform_admin see all impressions,PERMISSIVE,{authenticated},SELECT,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))",null
+public,ad_slots_DEPRECATED,Admins can manage ad slots,PERMISSIVE,{authenticated},ALL,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))","((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,ad_slots_DEPRECATED,Allow anon read,PERMISSIVE,{anon},SELECT,true,null
+public,ad_slots_DEPRECATED,Public can view ad slots,PERMISSIVE,{public},SELECT,true,null
+public,admin_action_logs,admin_action_logs_insert_service,PERMISSIVE,{service_role},INSERT,null,true
+public,admin_action_logs,admin_action_logs_select_admin,PERMISSIVE,{authenticated},SELECT,(auth.role() = 'authenticated'::text),null
+public,admin_override_logs,admin_write_all_logs,PERMISSIVE,{service_role},ALL,true,true
+public,admin_override_logs,allow_inserts_from_functions,PERMISSIVE,{authenticated},INSERT,null,true
+public,admin_override_logs,allow_read_override_logs,PERMISSIVE,{authenticated},SELECT,true,null
+public,admin_users,service_role_full_access,PERMISSIVE,{service_role},ALL,true,true
+public,ai_response_cache,Admins can view cache,PERMISSIVE,{authenticated},SELECT,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))",null
+public,ai_response_cache,Service role can manage cache,PERMISSIVE,{public},ALL,(( SELECT auth.role() AS role) = 'service_role'::text),(( SELECT auth.role() AS role) = 'service_role'::text)
+public,ai_usage_logs,Admins can view usage logs,PERMISSIVE,{authenticated},SELECT,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))",null
+public,ai_usage_logs,Service role can manage usage logs,PERMISSIVE,{public},ALL,(( SELECT auth.role() AS role) = 'service_role'::text),(( SELECT auth.role() AS role) = 'service_role'::text)
+public,audit_logs,Admins can view audit logs,PERMISSIVE,{authenticated},SELECT,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))",null
+public,audit_logs,Audit logs visible only to safety and global admins,PERMISSIVE,{authenticated},SELECT,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))",null
+public,audit_logs,No manual writes to audit logs,PERMISSIVE,{public},ALL,false,false
+public,cities,Authenticated read cities,PERMISSIVE,{authenticated},SELECT,true,null
+public,cities,CEO delete cities,PERMISSIVE,{authenticated},DELETE,is_admin(auth.uid()),null
+public,cities,CEO insert cities,PERMISSIVE,{authenticated},INSERT,null,is_admin(auth.uid())
+public,cities,CEO select cities,PERMISSIVE,{authenticated},SELECT,is_admin(auth.uid()),null
+public,cities,CEO update cities,PERMISSIVE,{authenticated},UPDATE,is_admin(auth.uid()),is_admin(auth.uid())
+public,cities,Public read cities,PERMISSIVE,{public},SELECT,true,null
+public,cities,Service role manage cities,PERMISSIVE,{service_role},ALL,true,null
+public,city_brand_settings,ceo_platform_admin_manage_brand_delete,PERMISSIVE,{authenticated},DELETE,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))",null
+public,city_brand_settings,ceo_platform_admin_manage_brand_insert,PERMISSIVE,{authenticated},INSERT,null,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,city_brand_settings,ceo_platform_admin_manage_brand_update,PERMISSIVE,{public},UPDATE,"(lower(((auth.jwt() -> 'user_metadata'::text) ->> 'role'::text)) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))","(lower(((auth.jwt() -> 'user_metadata'::text) ->> 'role'::text)) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,city_brand_settings,public_read_brand_settings,PERMISSIVE,{public},SELECT,true,null
+public,city_brand_settings,service_role_delete,PERMISSIVE,{service_role},DELETE,true,null
+public,city_brand_settings,service_role_insert,PERMISSIVE,{service_role},INSERT,null,true
+public,city_brand_settings,service_role_select,PERMISSIVE,{service_role},SELECT,true,null
+public,city_brand_settings,service_role_update,PERMISSIVE,{service_role},UPDATE,true,true
+public,city_budget,ceo_all_city_budget,PERMISSIVE,{public},ALL,((auth.jwt() ->> 'role'::text) = 'ceo'::text),((auth.jwt() ->> 'role'::text) = 'ceo'::text)
+public,city_budget,city_admin_select_city_budget,PERMISSIVE,{public},SELECT,"(((auth.jwt() ->> 'role'::text) = 'city_admin'::text) AND (city_id = ANY ((string_to_array((auth.jwt() ->> 'city_ids'::text), ','::text))::uuid[])))",null
+public,city_design_system,ceo_platform_admin_manage_design_delete,PERMISSIVE,{authenticated},DELETE,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))",null
+public,city_design_system,ceo_platform_admin_manage_design_insert,PERMISSIVE,{authenticated},INSERT,null,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,city_design_system,ceo_platform_admin_manage_design_update,PERMISSIVE,{public},UPDATE,"(lower(((auth.jwt() -> 'user_metadata'::text) ->> 'role'::text)) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))","(lower(((auth.jwt() -> 'user_metadata'::text) ->> 'role'::text)) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,city_design_system,public_read_design_system,PERMISSIVE,{public},SELECT,true,null
+public,city_design_system,service_role_delete,PERMISSIVE,{service_role},DELETE,true,null
+public,city_design_system,service_role_insert,PERMISSIVE,{service_role},INSERT,null,true
+public,city_design_system,service_role_select,PERMISSIVE,{service_role},SELECT,true,null
+public,city_design_system,service_role_update,PERMISSIVE,{service_role},UPDATE,true,true
+public,city_feature_toggles,city_feature_toggles_admin_read,PERMISSIVE,{authenticated},SELECT,media_admin_can_access_city(city_id),null
+public,city_freeze_events,CEO and platform_admin can manage city freeze events,PERMISSIVE,{authenticated},ALL,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))","((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,city_navigation,service_role_full_access_city_navigation,PERMISSIVE,{public},ALL,(auth.role() = 'service_role'::text),(auth.role() = 'service_role'::text)
+public,city_prompts,CEO + platform_admin can manage city prompts,PERMISSIVE,{authenticated},ALL,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))","((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,city_safety_settings,CEO and platform_admin can manage city safety settings,PERMISSIVE,{authenticated},ALL,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))","((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,civic_artifacts,Allow authenticated users to insert artifacts,PERMISSIVE,{authenticated},INSERT,null,true
+public,civic_artifacts,Allow authenticated users to read all artifacts,PERMISSIVE,{authenticated},SELECT,true,null
+public,civic_artifacts,Allow authenticated users to update artifacts,PERMISSIVE,{authenticated},UPDATE,true,true
+public,civic_artifacts,Allow public read of published artifacts,PERMISSIVE,{public},SELECT,(is_published = true),null
+public,civic_entities,Admin full access civic_entities,PERMISSIVE,{authenticated},ALL,is_admin(auth.uid()),is_admin(auth.uid())
+public,civic_entities,Public read published civic_entities,PERMISSIVE,{public},SELECT,(is_published = true),null
+public,civic_entities,authenticated_delete_entities,PERMISSIVE,{authenticated},DELETE,true,null
+public,civic_entities,authenticated_insert_entities,PERMISSIVE,{authenticated},INSERT,null,true
+public,civic_entities,authenticated_read_all_entities,PERMISSIVE,{authenticated},SELECT,true,null
+public,civic_entities,authenticated_update_entities,PERMISSIVE,{authenticated},UPDATE,true,true
+public,civic_entities,civic_entities_anon_eligibility,RESTRICTIVE,{anon},SELECT,((is_published = true) AND ((status IS NULL) OR (status = 'approved'::text))),null
+public,civic_eras,Admin full access civic_eras,PERMISSIVE,{authenticated},ALL,is_admin(auth.uid()),is_admin(auth.uid())
+public,civic_eras,Allow authenticated insert,PERMISSIVE,{authenticated},INSERT,null,true
+public,civic_eras,Allow authenticated read,PERMISSIVE,{authenticated},SELECT,true,null
+public,civic_eras,Public read published civic_eras,PERMISSIVE,{anon},SELECT,((is_published = true) AND ((status IS NULL) OR (status = 'approved'::text))),null
+public,civic_eras,authenticated_delete_eras,PERMISSIVE,{authenticated},DELETE,true,null
+public,civic_eras,authenticated_insert_eras,PERMISSIVE,{authenticated},INSERT,null,true
+public,civic_eras,authenticated_read_all_eras,PERMISSIVE,{authenticated},SELECT,true,null
+public,civic_eras,authenticated_update_eras,PERMISSIVE,{authenticated},UPDATE,true,true
+public,civic_events,Admin full access civic_events,PERMISSIVE,{authenticated},ALL,is_admin(auth.uid()),is_admin(auth.uid())
+public,civic_events,Authenticated delete civic_events,PERMISSIVE,{authenticated},DELETE,true,null
+public,civic_events,Authenticated insert civic_events,PERMISSIVE,{authenticated},INSERT,null,true
+public,civic_events,Authenticated read civic_events,PERMISSIVE,{authenticated},SELECT,true,null
+public,civic_events,Authenticated update civic_events,PERMISSIVE,{authenticated},UPDATE,true,true
+public,civic_events,Public read published civic_events,PERMISSIVE,{anon},SELECT,((is_published = true) AND ((status IS NULL) OR (status = 'approved'::text))),null
+public,civic_media_attachments,civic_media_attachments_admin_read,PERMISSIVE,{authenticated},SELECT,media_admin_can_access_city(city_id),null
+public,civic_media_attachments,civic_media_attachments_public_read,PERMISSIVE,"{anon,authenticated}",SELECT,"civic_object_is_published(civic_object_type, civic_object_id)",null
+public,civic_moments,Admin full access civic_moments,PERMISSIVE,{authenticated},ALL,is_admin(auth.uid()),is_admin(auth.uid())
+public,civic_moments,Authenticated delete civic_moments,PERMISSIVE,{authenticated},DELETE,true,null
+public,civic_moments,Authenticated insert civic_moments,PERMISSIVE,{authenticated},INSERT,null,true
+public,civic_moments,Authenticated read civic_moments,PERMISSIVE,{authenticated},SELECT,true,null
+public,civic_moments,Authenticated update civic_moments,PERMISSIVE,{authenticated},UPDATE,true,true
+public,civic_moments,Public read published civic_moments,PERMISSIVE,{anon},SELECT,((is_published = true) AND ((status IS NULL) OR (status = 'approved'::text))),null
+public,civic_neighborhoods,Admin full access civic_neighborhoods,PERMISSIVE,{authenticated},ALL,is_admin(auth.uid()),is_admin(auth.uid())
+public,civic_neighborhoods,Admins manage civic neighborhoods,PERMISSIVE,{authenticated},ALL,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))","((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,civic_neighborhoods,Authenticated delete civic_neighborhoods,PERMISSIVE,{authenticated},DELETE,true,null
+public,civic_neighborhoods,Authenticated insert civic_neighborhoods,PERMISSIVE,{authenticated},INSERT,null,true
+public,civic_neighborhoods,Authenticated read civic_neighborhoods,PERMISSIVE,{authenticated},SELECT,true,null
+public,civic_neighborhoods,Authenticated update civic_neighborhoods,PERMISSIVE,{authenticated},UPDATE,true,true
+public,civic_neighborhoods,City admins manage neighborhoods in their city,PERMISSIVE,{public},ALL,"has_city_role(city_id, 'city_admin'::text)","has_city_role(city_id, 'city_admin'::text)"
+public,civic_neighborhoods,Global admins manage all neighborhoods,PERMISSIVE,{authenticated},ALL,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))","((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,civic_neighborhoods,Public read published civic_neighborhoods,PERMISSIVE,{anon},SELECT,((is_published = true) AND ((status IS NULL) OR (status = 'approved'::text))),null
+public,civic_neighborhoods,civic_neighborhoods_anon_eligibility,RESTRICTIVE,{anon},SELECT,((is_published = true) AND ((status IS NULL) OR (status = 'approved'::text))),null
+public,civic_object_page_settings,civic_object_page_settings_admin,PERMISSIVE,{authenticated},ALL,"((((auth.jwt() -> 'app_metadata'::text) ->> 'role'::text) = ANY (ARRAY['city_admin'::text, 'ceo'::text])) AND (city_id IN ( SELECT unnest(admin_users.city_ids) AS unnest
+   FROM admin_users
+  WHERE (admin_users.auth_uid = (auth.uid())::text))))","((((auth.jwt() -> 'app_metadata'::text) ->> 'role'::text) = ANY (ARRAY['city_admin'::text, 'ceo'::text])) AND (city_id IN ( SELECT unnest(admin_users.city_ids) AS unnest
+   FROM admin_users
+  WHERE (admin_users.auth_uid = (auth.uid())::text))))"
+public,civic_object_page_settings,civic_object_page_settings_public_select,PERMISSIVE,{anon},SELECT,true,null
+public,civic_object_suggestions,civic_object_suggestions_city_admin_insert,PERMISSIVE,{authenticated},INSERT,null,"(((auth.jwt() -> 'app_metadata'::text) ->> 'role'::text) = ANY (ARRAY['city_admin'::text, 'ceo'::text]))"
+public,civic_object_suggestions,civic_object_suggestions_city_admin_select,PERMISSIVE,{authenticated},SELECT,"(((auth.jwt() -> 'app_metadata'::text) ->> 'role'::text) = ANY (ARRAY['city_admin'::text, 'ceo'::text]))",null
+public,civic_object_suggestions,civic_object_suggestions_city_admin_update,PERMISSIVE,{authenticated},UPDATE,"(((auth.jwt() -> 'app_metadata'::text) ->> 'role'::text) = ANY (ARRAY['city_admin'::text, 'ceo'::text]))","(((auth.jwt() -> 'app_metadata'::text) ->> 'role'::text) = ANY (ARRAY['city_admin'::text, 'ceo'::text]))"
+public,civic_places,Authenticated read civic_places,PERMISSIVE,{authenticated},SELECT,true,null
+public,civic_places,Public read published civic_places,PERMISSIVE,{anon},SELECT,((is_published = true) AND ((status IS NULL) OR (status = 'approved'::text))),null
+public,civic_relationships,Allow authenticated delete,PERMISSIVE,{authenticated},DELETE,true,null
+public,civic_relationships,Allow authenticated insert,PERMISSIVE,{authenticated},INSERT,null,true
+public,civic_relationships,Allow authenticated read,PERMISSIVE,{authenticated},SELECT,true,null
+public,civic_relationships,Allow authenticated update,PERMISSIVE,{authenticated},UPDATE,true,true
+public,civic_stories,admin_write_all_stories,PERMISSIVE,{service_role},ALL,true,true
+public,civic_stories,authenticated_admin_write_stories,PERMISSIVE,{authenticated},ALL,is_admin(auth.uid()),is_admin(auth.uid())
+public,civic_stories,authenticated_delete_stories,PERMISSIVE,{authenticated},DELETE,true,null
+public,civic_stories,authenticated_insert_stories,PERMISSIVE,{authenticated},INSERT,null,true
+public,civic_stories,authenticated_read_all_stories,PERMISSIVE,{authenticated},SELECT,true,null
+public,civic_stories,authenticated_update_stories,PERMISSIVE,{authenticated},UPDATE,true,true
+public,civic_stories,ceo_update_stories,PERMISSIVE,{authenticated},UPDATE,((auth.jwt() ->> 'role'::text) = 'CEO'::text),null
+public,civic_stories,civic_stories_safety_hold_ceo_update,PERMISSIVE,{authenticated},UPDATE,"(EXISTS ( SELECT 1
+   FROM admin_users au
+  WHERE ((au.user_id = auth.uid()) AND (au.role = 'ceo'::text))))","(EXISTS ( SELECT 1
+   FROM admin_users au
+  WHERE ((au.user_id = auth.uid()) AND (au.role = 'ceo'::text))))"
+public,civic_stories,civic_stories_safety_hold_city_admin_update,PERMISSIVE,{authenticated},UPDATE,"(EXISTS ( SELECT 1
+   FROM admin_users au
+  WHERE ((au.user_id = auth.uid()) AND (au.role = 'city_admin'::text) AND (civic_stories.city_id = ANY (au.city_ids)))))","(EXISTS ( SELECT 1
+   FROM admin_users au
+  WHERE ((au.user_id = auth.uid()) AND (au.role = 'city_admin'::text) AND (civic_stories.city_id = ANY (au.city_ids)))))"
+public,civic_stories,no_direct_writes_stories,PERMISSIVE,{authenticated},ALL,"((auth.jwt() ->> 'role'::text) <> ALL (ARRAY['CEO'::text, 'City_Admin'::text]))",null
+public,civic_stories,public_read_published_stories,PERMISSIVE,{anon},SELECT,((is_published = true) AND (review_status = 'published'::text) AND (safety_hold = false)),null
+public,contributors,allow_read_contributors,PERMISSIVE,{authenticated},SELECT,true,null
+public,contributors,allow_service_role_writes_contributors,PERMISSIVE,{service_role},ALL,true,true
+public,event_eras,Allow authenticated delete,PERMISSIVE,{authenticated},DELETE,true,null
+public,event_eras,Allow authenticated insert,PERMISSIVE,{authenticated},INSERT,null,true
+public,event_eras,Allow authenticated read,PERMISSIVE,{authenticated},SELECT,true,null
+public,flag_events,admins can read all flags,PERMISSIVE,{authenticated},SELECT,"(auth.uid() IN ( SELECT admin_users.id
+   FROM admin_users))",null
+public,flag_events,service_role_full_access_flag_events,PERMISSIVE,{public},ALL,(auth.role() = 'service_role'::text),(auth.role() = 'service_role'::text)
+public,flag_events,users can flag content,PERMISSIVE,{authenticated},INSERT,null,(auth.uid() = user_id)
+public,flag_events,users can read their own flags,PERMISSIVE,{authenticated},SELECT,(auth.uid() = user_id),null
+public,fraud_contributor_state,allow_read_fraud_state,PERMISSIVE,{authenticated},SELECT,true,null
+public,fraud_contributor_state,allow_updates_from_functions,PERMISSIVE,{authenticated},UPDATE,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))","((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,fraud_contributor_state,service_role_full_access_fraud_contributor_state,PERMISSIVE,{authenticated},ALL,(auth.role() = 'service_role'::text),(auth.role() = 'service_role'::text)
+public,fraud_rules,Allow read fraud_rules,PERMISSIVE,{authenticated},SELECT,true,null
+public,fraud_rules,Allow writes via service role fraud_rules,PERMISSIVE,{service_role},ALL,true,true
+public,fraud_signals,Allow read fraud_signals,PERMISSIVE,{authenticated},SELECT,true,null
+public,fraud_signals,Allow writes via service role fraud_signals,PERMISSIVE,{service_role},ALL,true,true
+public,fraud_signals,City admins see fraud signals in their city,PERMISSIVE,{public},SELECT,"has_city_role(city_id, 'city_admin'::text)",null
+public,fraud_signals,Safety team and global admins see all fraud signals,PERMISSIVE,{authenticated},SELECT,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))",null
+public,fraud_signals,service_role_full_access_fraud_signals,PERMISSIVE,{public},ALL,(auth.role() = 'service_role'::text),(auth.role() = 'service_role'::text)
+public,game_scores,Users can insert their own scores,PERMISSIVE,{public},INSERT,null,(( SELECT auth.uid() AS uid) = user_id)
+public,game_scores,Users can update their own scores,PERMISSIVE,{public},UPDATE,(( SELECT auth.uid() AS uid) = user_id),(( SELECT auth.uid() AS uid) = user_id)
+public,game_scores,Users can view their own scores,PERMISSIVE,{public},SELECT,(( SELECT auth.uid() AS uid) = user_id),null
+public,game_users,game_users_anon_insert,PERMISSIVE,{anon},INSERT,null,"(session_token = current_setting('app.session_token'::text, true))"
+public,game_users,game_users_anon_select,PERMISSIVE,{anon},SELECT,"(session_token = current_setting('app.session_token'::text, true))",null
+public,game_users,game_users_anon_update,PERMISSIVE,{anon},UPDATE,"(session_token = current_setting('app.session_token'::text, true))","(session_token = current_setting('app.session_token'::text, true))"
+public,game_users,game_users_auth_insert,PERMISSIVE,{authenticated},INSERT,null,(user_id = ( SELECT auth.uid() AS uid))
+public,game_users,game_users_auth_select,PERMISSIVE,{authenticated},SELECT,(user_id = ( SELECT auth.uid() AS uid)),null
+public,game_users,game_users_auth_update,PERMISSIVE,{authenticated},UPDATE,(user_id = ( SELECT auth.uid() AS uid)),(user_id = ( SELECT auth.uid() AS uid))
+public,game_users,game_users_service_role_all,PERMISSIVE,{service_role},ALL,true,true
+public,global_brand_settings,Allow anon read global theme,PERMISSIVE,{anon},SELECT,true,null
+public,global_brand_settings,Allow service role full access,PERMISSIVE,{service_role},ALL,true,true
+public,global_brand_settings,CEO can read brand settings,PERMISSIVE,{authenticated},SELECT,((auth.jwt() ->> 'role'::text) = 'CEO'::text),null
+public,global_brand_settings,CEO can update brand settings,PERMISSIVE,{authenticated},UPDATE,((auth.jwt() ->> 'role'::text) = 'CEO'::text),null
+public,global_brand_settings,authenticated_read_brand_settings,PERMISSIVE,{authenticated},SELECT,true,null
+public,global_feature_toggles,CEO can insert feature toggles,PERMISSIVE,{authenticated},INSERT,null,((auth.jwt() ->> 'role'::text) = 'CEO'::text)
+public,global_feature_toggles,CEO can read feature toggles,PERMISSIVE,{authenticated},SELECT,((auth.jwt() ->> 'role'::text) = 'CEO'::text),null
+public,global_feature_toggles,CEO can update feature toggles,PERMISSIVE,{authenticated},UPDATE,((auth.jwt() ->> 'role'::text) = 'CEO'::text),null
+public,global_permissions,CEO can read permissions,PERMISSIVE,{authenticated},SELECT,((auth.jwt() ->> 'role'::text) = 'CEO'::text),null
+public,global_permissions,CEO can update permissions,PERMISSIVE,{authenticated},UPDATE,((auth.jwt() ->> 'role'::text) = 'CEO'::text),null
+public,global_safety_settings,CEO can read safety settings,PERMISSIVE,{authenticated},SELECT,((auth.jwt() ->> 'role'::text) = 'CEO'::text),null
+public,global_safety_settings,CEO can update safety settings,PERMISSIVE,{authenticated},UPDATE,((auth.jwt() ->> 'role'::text) = 'CEO'::text),null
+public,global_settings,CEO can read,PERMISSIVE,{authenticated},SELECT,((auth.jwt() ->> 'role'::text) = 'CEO'::text),null
+public,global_settings,CEO can read global settings,PERMISSIVE,{authenticated},SELECT,((auth.jwt() ->> 'role'::text) = 'CEO'::text),null
+public,global_settings,CEO can update,PERMISSIVE,{authenticated},UPDATE,((auth.jwt() ->> 'role'::text) = 'CEO'::text),null
+public,global_settings,CEO can update global settings,PERMISSIVE,{authenticated},UPDATE,((auth.jwt() ->> 'role'::text) = 'CEO'::text),null
+public,hotspots,hotspots_admin_read,PERMISSIVE,{authenticated},SELECT,media_admin_can_access_city(city_id),null
+public,hotspots,hotspots_public_read,PERMISSIVE,"{anon,authenticated}",SELECT,"(is_active AND (EXISTS ( SELECT 1
+   FROM panoramas p
+  WHERE ((p.id = hotspots.panorama_id) AND (p.status = 'published'::text)))))",null
+public,media_assets,media_assets_admin_read,PERMISSIVE,{authenticated},SELECT,(media_admin_role() IS NOT NULL),null
+public,media_assets,media_assets_public_read,PERMISSIVE,"{anon,authenticated}",SELECT,media_asset_is_public(id),null
+public,moment_eras,Allow authenticated delete,PERMISSIVE,{authenticated},DELETE,true,null
+public,moment_eras,Allow authenticated insert,PERMISSIVE,{authenticated},INSERT,null,true
+public,moment_neighborhoods,Allow authenticated delete,PERMISSIVE,{authenticated},DELETE,true,null
+public,moment_neighborhoods,Allow authenticated insert,PERMISSIVE,{authenticated},INSERT,null,true
+public,moment_places,Allow authenticated delete,PERMISSIVE,{authenticated},DELETE,true,null
+public,moment_places,Allow authenticated insert,PERMISSIVE,{authenticated},INSERT,null,true
+storage,objects,Admin delete hero images,PERMISSIVE,{authenticated},DELETE,(bucket_id = 'universal-media'::text),null
+storage,objects,Admins can delete ad banners,PERMISSIVE,{authenticated},DELETE,"((bucket_id = 'ad-banners'::text) AND ((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text])))",null
+storage,objects,Admins can update ad banners,PERMISSIVE,{authenticated},UPDATE,"((bucket_id = 'ad-banners'::text) AND ((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text])))",null
+storage,objects,Admins can upload ad banners,PERMISSIVE,{authenticated},INSERT,null,"((bucket_id = 'ad-banners'::text) AND ((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text])))"
+storage,objects,Anyone can delete background images,PERMISSIVE,{public},DELETE,(bucket_id = 'background-images'::text),null
+storage,objects,Anyone can update background images,PERMISSIVE,{public},UPDATE,(bucket_id = 'background-images'::text),null
+storage,objects,Anyone can upload background images,PERMISSIVE,{public},INSERT,null,(bucket_id = 'background-images'::text)
+storage,objects,Anyone can view background images,PERMISSIVE,{public},SELECT,(bucket_id = 'background-images'::text),null
+storage,objects,Authenticated Upload and Update 18h7pia_0,PERMISSIVE,{authenticated},INSERT,null,(bucket_id = 'universal-media'::text)
+storage,objects,Authenticated Upload and Update 18h7pia_1,PERMISSIVE,{authenticated},UPDATE,(bucket_id = 'universal-media'::text),null
+storage,objects,Authenticated users can upload background images,PERMISSIVE,{public},INSERT,null,((bucket_id = 'background-images'::text) AND (auth.uid() IS NOT NULL))
+storage,objects,Public Read 18h7pia_0,PERMISSIVE,{public},SELECT,(bucket_id = 'universal-media'::text),null
+storage,objects,Public Read 1yh64pc_0,PERMISSIVE,{public},SELECT,(bucket_id = 'story-images'::text),null
+storage,objects,Public Read s9mlw5_0,PERMISSIVE,{public},SELECT,(bucket_id = 'story-360'::text),null
+storage,objects,Public Read w48ob0_0,PERMISSIVE,{public},SELECT,(bucket_id = 'story-media'::text),null
+storage,objects,Public access to background images,PERMISSIVE,{public},SELECT,(bucket_id = 'background-images'::text),null
+storage,objects,Public can view ad banners,PERMISSIVE,{public},SELECT,(bucket_id = 'ad-banners'::text),null
+storage,objects,Public read hero images,PERMISSIVE,{public},SELECT,(bucket_id = 'universal-media'::text),null
+storage,objects,Service-role delete 18h7pia_0,PERMISSIVE,{service_role},DELETE,(bucket_id = 'universal-media'::text),null
+storage,objects,Service-role delete 18h7pia_1,PERMISSIVE,{service_role},SELECT,(bucket_id = 'universal-media'::text),null
+storage,objects,Service-role delete 1yh64pc_0,PERMISSIVE,{service_role},DELETE,(bucket_id = 'story-images'::text),null
+storage,objects,Service-role delete 1yh64pc_1,PERMISSIVE,{service_role},SELECT,(bucket_id = 'story-images'::text),null
+storage,objects,Service-role delete s9mlw5_0,PERMISSIVE,{service_role},DELETE,(bucket_id = 'story-360'::text),null
+storage,objects,Service-role delete s9mlw5_1,PERMISSIVE,{service_role},SELECT,(bucket_id = 'story-360'::text),null
+storage,objects,Service-role delete w48ob0_0,PERMISSIVE,{service_role},DELETE,(bucket_id = 'story-media'::text),null
+storage,objects,Service-role delete w48ob0_1,PERMISSIVE,{service_role},SELECT,(bucket_id = 'story-media'::text),null
+storage,objects,Service-role write 18h7pia_0,PERMISSIVE,{service_role},INSERT,null,(bucket_id = 'universal-media'::text)
+storage,objects,Service-role write 1yh64pc_0,PERMISSIVE,{service_role},INSERT,null,(bucket_id = 'story-images'::text)
+storage,objects,Service-role write s9mlw5_0,PERMISSIVE,{service_role},INSERT,null,(bucket_id = 'story-360'::text)
+storage,objects,Service-role write w48ob0_0,PERMISSIVE,{service_role},INSERT,null,(bucket_id = 'story-media'::text)
+storage,objects,Users can delete their own background images,PERMISSIVE,{public},DELETE,((bucket_id = 'background-images'::text) AND (auth.uid() IS NOT NULL)),null
+storage,objects,Users can update their own background images,PERMISSIVE,{public},UPDATE,((bucket_id = 'background-images'::text) AND (auth.uid() IS NOT NULL)),null
+storage,objects,ceo_full_access,PERMISSIVE,{authenticated},ALL,"((bucket_id = 'sponsorships'::text) AND (EXISTS ( SELECT 1
+   FROM admin_users au
+  WHERE ((au.user_id = auth.uid()) AND (au.role = 'ceo'::text)))))",null
+storage,objects,city_admin_read,PERMISSIVE,{authenticated},SELECT,"((bucket_id = 'sponsorships'::text) AND (EXISTS ( SELECT 1
+   FROM (admin_users au
+     JOIN sponsorship_campaigns sc ON (((sc.sponsor_id)::text = (storage.foldername(objects.name))[1])))
+  WHERE ((au.user_id = auth.uid()) AND (au.city_ids @> ARRAY[sc.city_id])))))",null
+storage,objects,panorama_paths_delete_server_only,RESTRICTIVE,{authenticated},DELETE,((bucket_id <> 'universal-media'::text) OR ((storage.foldername(name))[3] IS DISTINCT FROM 'panoramas'::text)),null
+storage,objects,panorama_paths_insert_server_only,RESTRICTIVE,{authenticated},INSERT,null,((bucket_id <> 'universal-media'::text) OR ((storage.foldername(name))[3] IS DISTINCT FROM 'panoramas'::text))
+storage,objects,panorama_paths_update_server_only,RESTRICTIVE,{authenticated},UPDATE,((bucket_id <> 'universal-media'::text) OR ((storage.foldername(name))[3] IS DISTINCT FROM 'panoramas'::text)),((bucket_id <> 'universal-media'::text) OR ((storage.foldername(name))[3] IS DISTINCT FROM 'panoramas'::text))
+storage,objects,sponsor_full_access,PERMISSIVE,{authenticated},ALL,"((bucket_id = 'sponsorships'::text) AND (EXISTS ( SELECT 1
+   FROM sponsor_profiles sp
+  WHERE ((sp.user_id = ( SELECT auth.uid() AS uid)) AND ((sp.sponsor_id)::text = (storage.foldername(objects.name))[1])))))",null
+storage,objects,sponsorships_anon_no_access,PERMISSIVE,{anon},SELECT,false,null
+storage,objects,universal_media_delete_service_role_only,PERMISSIVE,{service_role},DELETE,(bucket_id = 'universal-media'::text),null
+storage,objects,universal_media_insert_brand_logos_authenticated 18h7pia_0,PERMISSIVE,{authenticated},INSERT,null,(bucket_id = 'universal-media'::text)
+storage,objects,universal_media_insert_cities_authenticated,PERMISSIVE,{authenticated},INSERT,null,"((bucket_id = 'universal-media'::text) AND ((storage.foldername(name))[1] = 'cities'::text) AND (COALESCE((storage.foldername(name))[2], ''::text) <> ''::text))"
+storage,objects,universal_media_update_cities_authenticated,PERMISSIVE,{authenticated},UPDATE,"((bucket_id = 'universal-media'::text) AND ((storage.foldername(name))[1] = 'cities'::text) AND (COALESCE((storage.foldername(name))[2], ''::text) <> ''::text))","((bucket_id = 'universal-media'::text) AND ((storage.foldername(name))[1] = 'cities'::text) AND (COALESCE((storage.foldername(name))[2], ''::text) <> ''::text))"
+public,panoramas,panoramas_admin_read,PERMISSIVE,{authenticated},SELECT,media_admin_can_access_city(city_id),null
+public,panoramas,panoramas_public_read,PERMISSIVE,"{anon,authenticated}",SELECT,(status = 'published'::text),null
+public,payout_batch_items,ceo_all_payout_batch_items,PERMISSIVE,{public},ALL,((auth.jwt() ->> 'role'::text) = 'ceo'::text),((auth.jwt() ->> 'role'::text) = 'ceo'::text)
+public,payout_batch_items,city_admin_all_payout_batch_items,PERMISSIVE,{public},ALL,"(((auth.jwt() ->> 'role'::text) = 'city_admin'::text) AND (city_id = ANY ((string_to_array((auth.jwt() ->> 'city_ids'::text), ','::text))::uuid[])))","(((auth.jwt() ->> 'role'::text) = 'city_admin'::text) AND (city_id = ANY ((string_to_array((auth.jwt() ->> 'city_ids'::text), ','::text))::uuid[])))"
+public,payout_batch_items,payee_select_own_payout_items,PERMISSIVE,{public},SELECT,(payee_id = ((auth.jwt() ->> 'user_id'::text))::uuid),null
+public,payout_batches,ceo_all_payout_batches,PERMISSIVE,{public},ALL,((auth.jwt() ->> 'role'::text) = 'ceo'::text),((auth.jwt() ->> 'role'::text) = 'ceo'::text)
+public,payout_batches,city_admin_insert_payout_batches,PERMISSIVE,{public},INSERT,null,"(((auth.jwt() ->> 'role'::text) = 'city_admin'::text) AND (city_id = ANY ((string_to_array((auth.jwt() ->> 'city_ids'::text), ','::text))::uuid[])))"
+public,payout_batches,city_admin_select_payout_batches,PERMISSIVE,{public},SELECT,"(((auth.jwt() ->> 'role'::text) = 'city_admin'::text) AND (city_id = ANY ((string_to_array((auth.jwt() ->> 'city_ids'::text), ','::text))::uuid[])))",null
+public,platform_settings,CEO + platform_admin can manage all settings,PERMISSIVE,{authenticated},ALL,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))","((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,platform_settings,CEO + platform_admin can read all settings,PERMISSIVE,{authenticated},SELECT,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))",null
+public,production_units,ceo_all_production_units,PERMISSIVE,{public},ALL,((auth.jwt() ->> 'role'::text) = 'ceo'::text),((auth.jwt() ->> 'role'::text) = 'ceo'::text)
+public,production_units,city_admin_all_production_units,PERMISSIVE,{public},ALL,"(((auth.jwt() ->> 'role'::text) = 'city_admin'::text) AND (city_id = ANY ((string_to_array((auth.jwt() ->> 'city_ids'::text), ','::text))::uuid[])))","(((auth.jwt() ->> 'role'::text) = 'city_admin'::text) AND (city_id = ANY ((string_to_array((auth.jwt() ->> 'city_ids'::text), ','::text))::uuid[])))"
+public,production_units,contributor_select_production_units,PERMISSIVE,{public},SELECT,"(((auth.jwt() ->> 'role'::text) = 'contributor'::text) AND (id IN ( SELECT payout_batch_items.production_unit_id
+   FROM payout_batch_items
+  WHERE (payout_batch_items.payee_id = ((auth.jwt() ->> 'user_id'::text))::uuid))))",null
+public,production_units,editor_select_production_units,PERMISSIVE,{public},SELECT,"(((auth.jwt() ->> 'role'::text) = 'editor'::text) AND (id IN ( SELECT payout_batch_items.production_unit_id
+   FROM payout_batch_items
+  WHERE (payout_batch_items.payee_id = ((auth.jwt() ->> 'user_id'::text))::uuid))))",null
+public,profiles,CEO + platform_admin can manage profiles,PERMISSIVE,{authenticated},ALL,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))","((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,profiles,CEO + platform_admin can read all profiles,PERMISSIVE,{authenticated},SELECT,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))",null
+public,profiles,Users can read their own profile,PERMISSIVE,{authenticated},SELECT,(auth.uid() = user_id),null
+public,profiles,Users can update their own profile,PERMISSIVE,{authenticated},UPDATE,((auth.uid() = user_id) OR (auth.role() = 'service_role'::text)),((auth.uid() = user_id) OR (auth.role() = 'service_role'::text))
+public,raw_ingestion,raw_ingestion_ceo_only,PERMISSIVE,{public},ALL,(auth.role() = 'ceo'::text),null
+public,search_index,search_index_admin_all,PERMISSIVE,{service_role},ALL,true,true
+public,search_index,search_index_contributor_select,PERMISSIVE,{authenticated},SELECT,(((is_published = true) AND (city_id = (current_setting('app.current_city_id'::text))::uuid)) OR ((entity_type = 'contributor'::text) AND (entity_id = (current_setting('app.current_user_id'::text))::uuid))),null
+public,security_audit_log,Audit logs cannot be deleted,PERMISSIVE,"{anon,authenticated}",DELETE,false,null
+public,security_audit_log,Audit logs cannot be updated,PERMISSIVE,"{anon,authenticated}",UPDATE,false,null
+public,security_audit_log,CEO + platform_admin can view audit logs,PERMISSIVE,{authenticated},SELECT,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))",null
+public,security_audit_log,Only system can insert audit logs,PERMISSIVE,"{anon,authenticated}",INSERT,null,false
+public,sponsor_allocations,ceo_all_sponsor_allocations,PERMISSIVE,{public},ALL,((auth.jwt() ->> 'role'::text) = 'ceo'::text),((auth.jwt() ->> 'role'::text) = 'ceo'::text)
+public,sponsor_allocations,city_admin_select_sponsor_allocations,PERMISSIVE,{public},SELECT,"(((auth.jwt() ->> 'role'::text) = 'city_admin'::text) AND (city_id = ANY ((string_to_array((auth.jwt() ->> 'city_ids'::text), ','::text))::uuid[])))",null
+public,sponsors_DEPRECATED,Admins manage sponsors,PERMISSIVE,{authenticated},ALL,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))","((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,sponsors_DEPRECATED,CEO + platform_admin can manage all sponsors,PERMISSIVE,{authenticated},ALL,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))","((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,sponsors_DEPRECATED,Public can read all sponsors,PERMISSIVE,{anon},SELECT,true,null
+public,story_page_settings,story_page_settings_admin,PERMISSIVE,{authenticated},ALL,"((((auth.jwt() -> 'app_metadata'::text) ->> 'role'::text) = ANY (ARRAY['city_admin'::text, 'ceo'::text])) AND (city_id IN ( SELECT unnest(admin_users.city_ids) AS unnest
+   FROM admin_users
+  WHERE (admin_users.auth_uid = (auth.uid())::text))))","((((auth.jwt() -> 'app_metadata'::text) ->> 'role'::text) = ANY (ARRAY['city_admin'::text, 'ceo'::text])) AND (city_id IN ( SELECT unnest(admin_users.city_ids) AS unnest
+   FROM admin_users
+  WHERE (admin_users.auth_uid = (auth.uid())::text))))"
+public,story_page_settings,story_page_settings_public_select,PERMISSIVE,{anon},SELECT,true,null
+public,user_roles,HQ can manage all roles,PERMISSIVE,{authenticated},ALL,"((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))","((auth.jwt() ->> 'role'::text) = ANY (ARRAY['ceo'::text, 'platform_admin'::text]))"
+public,user_roles,Users can read their own roles,PERMISSIVE,{authenticated},SELECT,(auth.uid() = user_id),null

@@ -9,6 +9,7 @@ const operations: { value: StoryOperation; label: string }[] = [
   { value: "unpublish", label: "Unpublish" },
   { value: "emergency_unpublish", label: "Emergency unpublish" },
   { value: "hide", label: "Hide" },
+  { value: "restore_visibility", label: "Restore visibility" },
   { value: "place_hold", label: "Place safety hold" },
   { value: "lift_hold", label: "Lift safety hold" },
   { value: "escalate", label: "Escalate" },

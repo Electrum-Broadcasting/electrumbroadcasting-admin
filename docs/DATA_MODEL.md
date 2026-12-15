@@ -450,11 +450,28 @@ or
 update on civic_stories for EACH row
 execute FUNCTION search_index_story_trigger ();
 
+Editorial lifecycle and publication contract (descriptive; no schema change):
+
+• `review_status` remains the canonical editorial workflow state; AI recommendations do not create or change a lifecycle state.
+• `is_published` remains authoritative for public visibility. Public Story Pages, search results, hotspots, collections, and APIs must also preserve the existing published `review_status` and active-safety-hold checks.
+• EDITOR makes the editorial decision. CITY_ADMIN alone makes the publication decision; editorial approval does not publish.
+• `published_at` and `published_by` describe actual publication. Original publication creates the production unit and payout eligibility and debits city budget by `gross_cost`; it does not apply sponsor credits. This documentation note does not add or alter a schema field.
+• Editorial Rejected and CITY_ADMIN Publication Declined are distinct outcomes. Publication Declined does not replace `review_status` or make the story public.
+
 RLS Notes for civic_stories
 • City Admins may UPDATE safety_hold and safety_hold_notes for their city.
 • CEO may UPDATE safety_hold and safety_hold_notes for any city.
 • Editors may NOT modify safety_hold or safety_hold_notes.
-• Visibility fields (is_hidden, is_frozen, is_published) and safety fields (safety_hold, safety_hold_notes) are administrative controls and may be modified by CEO actions. CEO administrative actions never modify editorial fields (review_status, published_at, published_by).
+• `is_hidden`, `is_frozen`, and safety fields are administrative controls governed by the CEO/safety specifications. CEO administrative actions do not constitute CITY_ADMIN publication, do not set `is_published = true`, and do not modify editorial publication fields (`review_status`, `published_at`, `published_by`).
+
+Editorial review history, publication decision history, private source details, and internal transparency data are not public story fields. Public report output is limited to approved fields and only for an otherwise eligible published story.
+
+Editorial source contract (descriptive; no schema change):
+
+• A source is an independent, reusable entity; stories link to sources rather than owning them. Removing a story link does not delete the source.
+• Source ownership uses `contributor_id`. The source creator, CITY_ADMIN, CEO, and PLATFORM_ADMIN may edit source metadata; EDITORs may review/comment but do not edit.
+• Verification states are `pending`, `verified`, `private`, `unverifiable`, and `rejected`. Private is not verified, counts toward Citations Submitted but not Sources Verified, and is labeled `Private Source` publicly without revealing source details.
+• Published stories use a stable source snapshot. Later edits to reusable sources do not change a published report.
 
 
 ### 3.10 Table: civic_neighborhoods
@@ -695,7 +712,11 @@ deleted_at	timestamp with time zone
 
 ### 3.17 Table: sponsor_allocations
 
-Individual sponsor contributions applied against a city_budget period. Tracks how much Sponsor capital is allocated to each city. City budgets are derived from these allocations.
+Administrative city sponsorship contributions. Sponsors fund cities, not individual
+stories. CEO/PLATFORM_ADMIN allocate city operating budgets; publication does not
+match sponsors, consume individual sponsor balances, or apply story-level credits.
+The following legacy field inventory is not proof of the deployed schema or the
+mapping of administrative revenue to the target budget model.
 Column	Type	Constraints	Notes
 id	uuid	PRIMARY KEY
 DEFAULT gen_random_uuid()	
@@ -718,14 +739,18 @@ DEFAULT now()
 Relationships
 •	sponsor_id → sponsors.id
 •	city_id → cities.id
-RPC Recommendation Updating sponsor allocations should call recalculate_city_budget.
-RLS Notes
-•	City Admins may SELECT allocations for their cities.
-•	CEO may INSERT/UPDATE/DELETE.
+CITY_ADMIN sees available budget rather than individual sponsor balances during
+publication and cannot create, modify, delete, or change the rules for allocations.
+CEO/PLATFORM_ADMIN control administrative allocation.
 
 ### 3.18 Table: production_units
 
-A discrete content or program unit that city admins create for writers/editors to write about. Organizational container linking financial planning to editorial output. Represents every paid deliverable in Electrum’s production pipeline. A production unit is created when a Contributor or City Admin submits a story, photo, caption, or other civic object for editorial review.
+Target: the financial record created through CITY_ADMIN publication of a story.
+Each unit belongs to exactly one story and each story creates at most one unit.
+No retry, visibility action, restore, republish, or administrative action creates
+another unit. Publication batches may contain many units. Asset compensation is
+outside v1. The following field inventory is legacy documentation, not a claim that
+the target linkage or lifecycle is deployed; see the preflight report.
 Column	Type	Constraints	Notes
 id	uuid	PRIMARY KEY
 DEFAULT gen_random_uuid()	
@@ -739,52 +764,38 @@ FK → admin_users(id)	The city_admin who created this unit.
 title	text	NOT NULL	
 description	text	NULLABLE	
 gross_cost			
-net_city_cost			
-sponsor_credit			
+net_city_cost			Legacy field; not the target publication debit.
+sponsor_credit			Legacy field; not applied by story publication.
 target_payout_cents	bigint	NULLABLE	Intended payout per approved story in this unit (USD cents).
 contributor_payout			
 editor_payout			
 status	text	NOT NULL
-DEFAULT 'open'	One of 'open' | 'in_progress' | 'complete' | 'cancelled'.
+DEFAULT 'open'	Legacy documented default; target lifecycle is Created, Batched, Settled.
 due_date	date	NULLABLE	Target completion date.
 created_at	timestamptz	NOT NULL
 DEFAULT now()	
 updated_at	timestamptz	NOT NULL
 DEFAULT now()	
 settled_at			
-unit_type
-•	story
-•	story_revision
-•	photo
-•	caption
-•	city_update
-content_tier text NOT NULL -- Allowed: 'standard' | 'feature' | 'investigation'
-status
-•	open
-•	submitted
-•	editor_approved
-•	city_published
-•	rejected
-•	unpublishable
-Relationships & RLS
-One city_admin creates many production_units. One production_unit may have many civic_stories (via civic_stories.production_unit_id). One production_unit optionally belongs to one city_budget. RLS: city_admin can INSERT/UPDATE/SELECT for their city. Editors can SELECT 'open' production_units for their city only — no INSERT or UPDATE.
-•	contributor_id → admin_users.id
-•	editor_id → admin_users.id
-•	city_id → cities.id
-•	story_id → civic_stories.id
-•	city_budget_id → city_budget.id
-• 	City Admins may INSERT production_units only via RPC during publication (Option A).
-• 	City Admins may UPDATE production_units.status → 'city_published'.
-• 	City Admins may NOT UPDATE cost fields (gross_cost, contributor_payout, editor_payout, net_city_cost, sponsor_credit) after creation.
-•	Contributors may SELECT their own units.
-•	Editors may SELECT units they reviewed.
-•	City Admins may SELECT units for their cities.
-•	Only City Admins may transition units to city_published.
-•	CEO may update all fields.
+Target lifecycle: Created at publication, Batched when included in an approved payout
+batch, and Settled only when all associated payout items are Paid. Transitions are
+forward-only and Settled is final. A unit remains Batched while any item is unpaid.
+`gross_cost`, `contributor_payout`, and `editor_payout` are the preserved historical
+financial record. The original publication captures the tier and creates the unit;
+CITY_ADMIN cannot adjust its recorded payouts after publication.
+
+The target story linkage is logical, not a claim of a physical foreign key: the prior
+preflight did not find a story FK on the deployed `production_units` table. Each
+unit creates exactly one Contributor and one Editor payout item, with payees from
+the story. No additional item is permitted.
 
 ### 3.19 Table: payout_batches
 
-A grouped set of payout items submitted for payment processing in one operation. Tied to a city_budget period. Batches are manually created by City Admin. 
+A grouped set of payout items submitted for payment processing in one operation.
+CITY_ADMIN may assemble batches; CEO authorizes them. A batch may include items
+associated with multiple production units. Retry approval by CEO/PLATFORM_ADMIN does
+not confer payout-batch authorization. The following field inventory is legacy
+documentation, not a claim that target behavior is deployed.
 Column	Type	Constraints	Notes
 id	uuid	PRIMARY KEY
 DEFAULT gen_random_uuid()	
@@ -811,10 +822,19 @@ updated_at	timestamptz	NOT NULL
 DEFAULT now()	
 
  Status Transition Rules
-A payout_batch may only be created against a city_budget with status = 'active' (enforce via RPC). city_admin can INSERT (status='pending') and SELECT for their city. Only CEO can transition status to 'paid' or 'failed'. Status transitions must be enforced via RPC, not direct UPDATE.
+CEO authorizes or rejects a batch. Batch processing must not settle a production
+unit until all of that unit's payout items are Paid; an item failure leaves the
+unit Batched. See PUBLICATION_AND_PAYOUT.md §5 for retry authority.
 
 ### 3.20 Table: city_budget
-Annual or period budget envelope allocated to a city. Parent record for all financial operations within a city-period.
+Target budget concepts: CEO/PLATFORM_ADMIN set `total_budget_cents` and
+`allocated_budget_cents`; CITY_ADMIN operates within the allocation.
+`available_budget_cents = allocated_budget_cents - spent_amount_cents` and
+`organizational_reserve_cents = total_budget_cents - allocated_budget_cents`.
+Publication requires available budget at least equal to `gross_cost` and increases
+spent amount by `gross_cost`, without changing total or allocated budget directly.
+The field inventory below records legacy documentation, not an assertion that the
+deployed schema implements these formulas.
 Column	Type	Constraints	Notes
 id	uuid	PRIMARY KEY
 DEFAULT gen_random_uuid()	
@@ -824,14 +844,14 @@ ON DELETE RESTRICT	RLS scoping key.
 fiscal_year	integer	NOT NULL	e.g., 2026.
 period_label	text	NULLABLE	Free-form label, e.g., 'Q3 2026'.
 total_budget_cents	bigint	NOT NULL
-CHECK (> 0)	Total allocated budget in USD cents.
+CHECK (> 0)	Legacy documented total.
 allocated_cents	bigint	NOT NULL
 DEFAULT 0
-CHECK (>= 0)	Sum of sponsor_allocations; updated by trigger or RPC.
+CHECK (>= 0)	Legacy field; do not assume it equals the target allocated budget.
 spent_amount_cents	bigint
 	NOT NULL DEFAULT 0 CHECK (spent_amount_cents >= 0),
 	
-remaining_cents	bigint GENERATED ALWAYS AS (total_budget_cents - allocated_cents) STORED	COMPUTED	Derived column; do not write directly.
+remaining_cents	bigint GENERATED ALWAYS AS (total_budget_cents - allocated_cents) STORED	COMPUTED	Legacy documented formula; not the target available-budget formula.
 status	text	NOT NULL
 DEFAULT 'active'	One of 'draft' | 'active' | 'closed'.
 created_by	uuid	NOT NULL
@@ -844,14 +864,17 @@ DEFAULT now()
 
 Relationships
 •	city_id → cities.id
-RPC Recommendation 
-recalculate_city_budget(city_id) recomputes allocated/spent/remaining.
-RLS Notes
-•	City Admins may SELECT their city’s budget.
-•	CEO may UPDATE all fields.
+CITY_ADMIN may view and consume available budget through publication but cannot
+change total or allocated budget. CEO/PLATFORM_ADMIN control budget setting and
+allocation. Deployed field and function behavior requires separate verification.
 
 ### 3.21 Table: payout_batch_items
-Individual line items within a payout batch. Each item represents one payable event — typically tied to a published civic_story or production_unit deliverable.
+Target: original publication creates exactly one Contributor item and one Editor
+item per production unit; no additional item is permitted. Payees are respectively
+`story.contributor_id` and `story.editor_id`; amounts are the unit's preserved
+`contributor_payout` and `editor_payout`. Items exist before batch inclusion.
+The following legacy field inventory, including batch nullability and status names,
+does not establish the target contract or deployed behavior.
 
 Column	Type	Constraints	Notes
 id	uuid	PRIMARY KEY
@@ -871,7 +894,7 @@ description	text	NULLABLE	Human-readable description of what is being paid.
 amount_cents	bigint	NOT NULL
 CHECK (> 0)	Payout amount in USD cents.
 status	text	NOT NULL
-DEFAULT 'pending'	One of 'pending' | 'approved' | 'paid' | 'rejected'. Mirrors parent batch status.
+DEFAULT 'pending'	Legacy documented default; target states are Pending, Authorized, Paid, Failed.
 created_at	timestamptz	NOT NULL
 DEFAULT now()	
 updated_at	timestamptz	NOT NULL
@@ -880,12 +903,11 @@ DEFAULT now()
 Relationships
 •	payout_batch_id → payout_batches.id
 •	production_unit_id → production_units.id
-Trigger Recommendation 
-A BEFORE INSERT/UPDATE/DELETE trigger recalculates payout_batches.total_amount_cents.
-Constraints & Triggers
-A payout_batch_item cannot be added to a batch with status != 'pending' (enforce via trigger or RPC check_batch_open). When all items in a payout_batch reach status = 'paid', a trigger or RPC should set payout_batches.status = 'paid' and record paid_at. No DELETE — use status = 'rejected'.
-RLS Note
-city_admin can INSERT items into batches they own. The payee (editor) can SELECT their own rows via payee_id = auth.uid().
+Target lifecycle: Pending at publication; Authorized initially through a CEO-approved
+batch; Paid on successful payment; Failed on unsuccessful payment. CEO or
+PLATFORM_ADMIN can approve Failed → Authorized for a future batch. Retry approval
+does not authorize a batch, and retry does not create another item. Visibility
+actions do not remove, suspend, or block an earned item.
 
 ### 3.22 Table: raw_ingestion
 id	uuid
@@ -2033,85 +2055,33 @@ It is used for:
 The service role is never exposed to the public UI.
 
 ### 7.5 Production Units
+
 #### 7.5.a RLS: Production Units (production_units)
 
-Purpose
-
-Protect financial deliverables and ensure only authorized users can submit, review, publish, or modify production units.
-Policies
-
-Contributors
-
-USING (auth.uid() = contributor_id)
-•  CAN: SELECT their own units
-•  CAN: INSERT new units (story, photo, caption)
-•  CANNOT: update status beyond submitted
-
-Editors
-
-USING (auth.uid() = editor_id)
-•	CAN: SELECT units they review
-•	CAN: UPDATE status → editor_approved
-•	CANNOT: publish
-City Admins
-•	CAN: SELECT all units for their cities
-•	CAN: UPDATE status → city_published
-•	CAN: adjust amount_cents downward
-•	CANNOT: modify contributor_id or editor_id
-CEO
-•	Full access
+Target authority, not a statement of deployed policies: CITY_ADMIN creates a unit
+only through publication; Contributors and Editors cannot create or publish units.
+The historical financial amounts and tier are preserved. CEO/PLATFORM_ADMIN govern
+corrections and exceptions; v1 exception workflows are out of scope.
 
 #### 7.5.b RLS: Payout Batches (payout_batches)
 
-Purpose
-
-Ensure City Admins can confirm payouts for their cities, while CEO retains final authorization.
-Policies
-
-City Admins
-•	CAN: SELECT batches for their cities
-•	CAN: UPDATE status → city_confirmed
-•	CANNOT: authorize payouts
-
-CEO
-•	CAN: UPDATE status → ceo_authorized
-•	CAN: UPDATE status → paid
-
-Contributors / Editors
-•	CAN: SELECT their own batches
-•	CANNOT: update
+Target authority: CITY_ADMIN assembles city batches; CEO authorizes payout batches.
+CEO/PLATFORM_ADMIN retry approval does not grant PLATFORM_ADMIN batch authorization.
+Actual deployed policies and payment-processing behavior are not verified here.
 
 #### 7.5.c RLS: Payout Batch Items (payout_batch_items)
 
-Purpose
-
-Protect payout line items and ensure they cannot be manipulated outside the batch workflow.
-Policies
-
-City Admins
-•	CAN: SELECT items for their cities
-•	CANNOT: INSERT/UPDATE/DELETE (must use RPCs)
-
-CEO
-•	Full access
-
-Contributors / Editors
-•	CAN: SELECT items belonging to their batches
-•	CANNOT: modify
+Target authority: publication creates exactly one item for each payee role.
+CEO or PLATFORM_ADMIN approves retry; the existing failed item returns to Authorized
+for a future batch. Visibility actions do not delete, block, or suspend items.
+Actual deployed policies are not verified here.
 
 #### 7.5.d RLS: City Budget (city_budget)
 
-Purpose
-
-Prevent overspend and ensure City Admins can see their budget.
-Policies
-
-City Admins
-•	CAN: SELECT
-•	CANNOT: UPDATE
-
-CEO
-•	Full access
+Target authority: CITY_ADMIN sees available budget and consumes it through
+publication, but cannot change budget ceilings or allocations. CEO/PLATFORM_ADMIN
+set and allocate budgets and maintain reserve. Actual deployed policies are not
+verified here.
 
 #### 7.5.e RLS: Publication Gate (civic_stories)
 
@@ -2121,22 +2091,29 @@ Enforce the editorial workflow: Editors approve, City Admins publish.
 
 Policies
 
-Editors
-USING (auth.uid() = editor_id)
-•	CAN: UPDATE review fields
-•	CAN: UPDATE review_status → approved
-•	CANNOT: set is_published = true
+EDITOR
+•	CAN: perform authorized editorial review transitions using the existing `review_status` workflow, including approve, revision request, or reject.
+•	CANNOT: publish, set `is_published = true`, or bypass an active safety hold.
 
-City Admins
-USING (city_id = ANY(
-  SELECT city_ids FROM admin_users WHERE auth_uid() = admin_users.auth_uid
-))
-•	CAN: UPDATE is_published = true
-•	CAN: UPDATE published_at
-•	CANNOT: modify review fields
+CITY_ADMIN
+•	CAN: make the separate publication decision after editorial approval.
+• On Published, actual publication is represented by `review_status = published`, `is_published = true`, `published_at`, and `published_by`, subject to existing publication requirements.
+• Publication Declined is a separate publication outcome; it does not change editorial `review_status` or expose the story publicly.
 
-CEO
-•	Full access
+CEO / PLATFORM_ADMIN
+• Editorial governance and safety authority remain governed by their existing specifications.
+• They do not gain CITY_ADMIN story publication authority through the editorial workflow.
+• Editorial Settings and public transparency toggles are platform-wide in v1; city-specific editorial thresholds are not supported.
+
+`review_status` remains canonical for editorial workflow and `is_published` remains canonical for visibility. An AI recommendation, editor approval, publication decline, report, or appeal request must not independently alter public visibility.
+
+Editorial visibility reference (descriptive; not a policy definition):
+
+• Public/anon readers may receive only approved transparency-report fields for an eligible published story; they do not receive private source details, review records, internal notes, or raw AI output.
+• A Contributor may see their own review results, publication outcome, and source metadata they own or use on their own story. Private source details are never public.
+• EDITORs may review story content, authorized source details, Media Provenance, AI findings, and editorial feedback; they do not publish or receive the audience-specific transparency report.
+• CITY_ADMIN, CEO, and PLATFORM_ADMIN are the authorized Admin audience for full transparency reports. Source editing remains limited to the source creator, CITY_ADMIN, CEO, and PLATFORM_ADMIN; EDITORs may review/comment but not edit.
+• Editorial records and source ownership use the canonical identities specified in the editorial decisions; no `profiles` reference is implied.
 
 ### 7.6 Object Ingestion
 
@@ -2412,7 +2389,7 @@ Object Page — loads civic object details, immersive media, and editorial conte
 • civic_[type]                     (primary object; resolved by object_type)
 • panoramas                        (WHERE civic_object_id + civic_object_type match AND status = 'published'; ORDER BY display_order)
 • hotspots                         (WHERE panorama_id = primary panorama AND is_active = true)
-• civic_stories                    (WHERE is_published = true AND safety_hold = false AND object id IN related_*_ids)
+• civic_stories                    (WHERE review_status = 'published' AND is_published = true AND safety_hold = false AND object id IN related_*_ids)
 • civic_object_page_settings       (server-side loader; anon gets allowlisted columns only)
 
 Place Page
@@ -2447,6 +2424,12 @@ Public UI must never call rpc_search directly — all search flows through /api/
      – Routes are domain‑based (no citySlug prefix)
      – Contains title, subtitle, summary, keywords, thumbnail_url, route
      – Used exclusively through /api/search; never queried directly by components
+
+For civic stories, search eligibility is conjunctive: `review_status = 'published'`,
+`is_published = true`, and no active `safety_hold`. The search index's visibility
+field does not replace these source-story checks. AI findings, editorial approval,
+Publication Declined, and transparency data do not independently make a story
+searchable.
 
 Public search loaders must:
      – Use useSearch for client‑side state
@@ -2568,11 +2551,19 @@ Table: admin_action_logs
 
 Purpose: Canonical immutable record of operational mutations across civic, editorial,
 media, budget, brand, safety, navigation, and other administrative domains. This is
-the authoritative audit table for Story review, publication, and moderation actions.
+the authoritative operational audit table for Story review, publication, and
+moderation actions.
 
 Every operational mutation must generate a log entry in this table. Authentication
 and other security-critical events are recorded in `security_audit_log` as described
 in §14.6; specified events may be written to both tables.
+
+Operational audit history is distinct from editorial decision history. `admin_action_logs`
+records the acting administrator and operational action; `story_reviews` represents
+AI/editorial review findings and decisions; `publication_decisions` represents
+CITY_ADMIN publication outcomes. These records are complementary and must not be
+treated as substitutes. This conceptual distinction does not define schema changes
+or introduce new audit action strings.
 
 Schema Columns
   id uuid not null default gen_random_uuid (),
@@ -3022,7 +3013,7 @@ section.
 |---|---|
 | editorial | `story_submitted`, `story_review_started`, `story_revision_requested`, `story_revision_resubmitted`, `story_editorially_approved`, `story_rejected`, `story_marked_unpublishable`, `story_published`, `story_unpublished`, `story_admin_frozen`, `story_admin_unfrozen`, `story_admin_unpublished`, `story_admin_republished`, `production_unit_created`, `tier_selected`, `editorial_dispute_resolved`, `unpublishable_approved`, `story_escalation_handled`, `story_page_settings_edited` |
 | civic | `object_created`, `metadata_edited`, `object_approved`, `object_hidden`, `object_restored`, `object_merged`, `object_escalated`, `object_overridden`, `metadata_requested`, `media_360_requested`, `suggestion_accepted`, `suggestion_rejected`, `escalation_resolved`, `page_settings_edited`, `media_uploaded`, `media_attached`, `media_detached`, `media_reordered`, `media_primary_changed` |
-| budget | `payout_batch_created`, `payout_batch_item_added`, `payout_batch_item_removed`, `payout_batch_authorized`, `payout_batch_rejected`, `payout_dispute_resolved`, `sponsor_credit_applied` |
+| budget | `payout_batch_created`, `payout_batch_item_added`, `payout_batch_authorized`, `payout_batch_rejected`, `payout_dispute_resolved` |
 | brand | `brand_draft_edited`, `design_draft_edited`, `draft_submitted_for_review`, `brand_published`, `theme_published`, `draft_returned_with_notes`, `global_brand_updated` |
 | safety | `content_flagged`, `safety_hold_placed`, `safety_hold_lifted`, `escalated_to_ceo`, `harmful_content_removed`, `safety_enforcement_action` |
 | navigation | `navigation_item_created`, `navigation_item_updated`, `navigation_item_deleted`, `panorama_created`, `panorama_published`, `panorama_unpublished`, `panorama_archived`, `panorama_reordered`, `panorama_metadata_edited`, `hotspot_placed`, `hotspot_updated`, `hotspot_activated`, `hotspot_deactivated`, `hotspot_deleted` |
@@ -3049,6 +3040,14 @@ Place lifecycle audit entries use the shared `civic` actions; aligning those fut
 emissions does not change Place state transitions or authorization.
 
 #### Story review and publication contract
+
+The operational actions below do not replace editorial decision history. AI/editor
+review findings and editorial outcomes are represented by `story_reviews` and the
+canonical `review_status`; CITY_ADMIN publication outcomes (`Published` or
+`Publication Declined`) are represented by `publication_decisions`. Both remain
+separate from `admin_action_logs`, which records operational actor/action context.
+Publication decision actors use `admin_users.id`. No additional audit action string
+or schema change is authorized by this documentation.
 
 | Story transition | Canonical action | Domain |
 |---|---|---|
@@ -3117,7 +3116,7 @@ migrations.
 
 Write to admin_action_logs when:
 - The action is any operational mutation by a City Admin or CEO: publish, approve, hide,
-  freeze, unfreeze, escalate, resolve, budget debit, sponsor credit, brand edit, payout
+  freeze, unfreeze, escalate, resolve, budget debit, brand edit, payout
   authorization, object override, safety hold placement or removal, content flag,
   navigation change, ingestion governance.
 - The affected entity is any civic, editorial, budget, brand, sponsor, safety, or

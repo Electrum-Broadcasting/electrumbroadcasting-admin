@@ -16,13 +16,13 @@ The CEO is the final authority for all cities.
 ## 2. Role Definition
 ### 2.1 Permissions
 CEO may:
-•	SELECT/UPDATE all civic_* tables
+•	SELECT/UPDATE civic_* tables subject to the story publication boundary
 •	SELECT raw_ingestion
 •	SELECT/UPDATE civic_object_suggestions
 •	publish brand settings
 •	publish themes
 •	resolve escalations
-•	override City Admin decisions
+•	override City Admin decisions within governance authority, not story publication
 •	approve payouts
 •	update global settings
 •	manage roles
@@ -88,7 +88,10 @@ CEO:
 
 ## 6. Budget & Payout Governance
 CEO:
-•   approves payout_batches
+•   sets total and allocated city budgets and maintains organizational reserve, alongside PLATFORM_ADMIN
+•   allocates city operating budgets informed by sponsorship revenue; sponsors do not fund individual stories
+•   approves payout_batches; retry approval does not grant PLATFORM_ADMIN batch authorization
+•   may approve failed payout item retries, as may PLATFORM_ADMIN
 •   resolves payout disputes
 •   enforces budget compliance
 •   manages sponsor escalations
@@ -177,7 +180,7 @@ INSERT INTO city_brand_settings (city_id, status, ...)
 SELECT city_id, 'published', ...
 FROM city_brand_settings
 WHERE city_id = $1 AND status = 'draft';
-
+```
 
 ### 10.5 CEO Restrictions
 
@@ -200,7 +203,10 @@ resolve escalations
 
 remove harmful content
 
-Administrative unpublish does not modify editorial fields (review_status, published_at, published_by) and does not affect production_units or payout workflows.
+Administrative hide, unpublish, restore, or republish does not modify editorial fields
+(review_status, published_at, published_by), create production units or payout items,
+change budgets, create financial events, or void earned compensation. CEO governance
+and visibility authority is distinct from CITY_ADMIN story publication authority.
 
 The target audit contract records CEO administrative Story visibility actions in
 `admin_action_logs` with `domain = editorial` and `entity_type = civic_stories`, using

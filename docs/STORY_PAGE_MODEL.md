@@ -66,8 +66,10 @@ AND is_published = true
 AND city_id matches the city_id derived from hostname
 Any other state → 404. No information about review_status, safety_hold, or is_published is leaked in the 404 response.
 
+The public Editorial Transparency Report uses this same gate. Editorial approval, an AI recommendation, an appeal, or a CITY_ADMIN Publication Declined decision never makes a report or story publicly accessible.
+
 ## 3. civic_stories Fields Consumed by the Story Page
-The full civic_stories row is fetched server-side. Fields are grouped below by their render target.
+Story data is fetched server-side only after the eligibility gate. The page renders only its documented public fields; internal review notes, raw AI output, private source details, safety notes, and non-public report data are never forwarded to public clients.
 
 Media authority: ordinary story hero and thumbnail media come from primary
 `civic_media_attachments` rows with roles `hero` and `thumbnail`, resolved
@@ -125,7 +127,7 @@ safety_hold_notes	Internal; not shown publicly
 
 
 ### 3.5 Contributor attribution
-civic_stories.contributor_id → admin_users.id (or contributors.id if a separate contributors table is used). The Story Page renders the contributor's public display name and avatar. If the contributor record is unavailable, author_name (text) is used as the fallback byline.
+The Story Page renders the existing Contributor public display name and avatar, with `author_name` as the documented fallback byline. This page specification does not introduce an alternate Contributor identity reference or a `profiles` reference; source ownership is separately attributed through `contributor_id` as specified by the editorial decisions.
 
 ### 3.6 Sponsor fields
 Column	Rendered as
@@ -135,16 +137,27 @@ sponsor_alt_text	Alt text for sponsor image
 sponsor_flat_url	Sponsor flat logo image
 sponsor_360_url	Sponsor 360° asset (rendered in sponsor section if present)
 
-These fields are story-level sponsor overrides. If all are NULL, the city-level sponsor_allocations fallback is used (§4.8).
+These fields are story-level sponsor presentation overrides. If all are NULL, the
+city-level sponsor attribution fallback is described in §4.8. Presentation does not
+mean a sponsor funded the story or that publication matches sponsor credits.
 
 ### 3.7 Content tier
-civic_stories does not carry content_tier directly. Tier is stored on the associated production_units row (production_units.content_tier). The Story Page resolves it by joining:
-
-SELECT pu.content_tier
-FROM   production_units pu
-WHERE  pu.id = civic_stories.production_unit_id  -- FK assumed; see §9.1
-LIMIT  1;
+civic_stories does not carry content_tier directly. Tier is stored on the associated
+production unit. The target relationship is one story per unit and at most one unit
+per story; the physical linkage is not verified (see §9.1).
 content_tier drives the Tier Badge in the byline (standard | feature | investigation). If no production_unit is found, the tier badge is omitted.
+
+### 3.8 Editorial Transparency Report and source snapshot
+
+The report is public only with an eligible published story and describes the published story version and its source snapshot. It uses only approved public fields. Global display toggles apply at display time; they do not alter report data or story visibility. Internal notes, raw AI output, readiness-only metrics, author rankings, and private source details are never public.
+
+The published source snapshot remains stable. Editing a reusable source after publication does not change the report or source evidence shown for that published story. A private source is labeled `Private Source` in the public report and does not expose its details; it counts toward Citations Submitted, not Sources Verified.
+
+Competing Interpretations is omitted when absent. When present, it is displayed as `Present (N identified)` without enumerating or summarizing interpretations.
+
+### 3.9 Media Provenance
+
+Media Provenance is presented separately from the Editorial Transparency Report and alongside the relevant image or panorama. It retains Original Source attribution and displays Media Subtype, required Transformation Type, Historical Fidelity, and Generated Content Present. Transformation Type values are Enhanced, Colorized, Expanded, and Reconstructed. Media Subtype values are photo, panorama, drone, scan, screenshot, map, illustration, and reconstruction. Private source details remain private.
 
 ## 4. Page Composition — Sections
 
@@ -168,6 +181,10 @@ content_tier drives the Tier Badge in the byline (standard | feature | investiga
 │ 4.8  Sponsor Attribution                                       │
 ├────────────────────────────────────────────────────────────────┤
 │ 4.9  Related Stories                                           │
+├────────────────────────────────────────────────────────────────┤
+│ 4.10 Editorial Transparency Report (eligible published stories) │
+├────────────────────────────────────────────────────────────────┤
+│ 4.11 Media Provenance (separate presentation)                  │
 └────────────────────────────────────────────────────────────────┘
 ### 4.1 Breadcrumb & City Context Bar
 
@@ -347,6 +364,8 @@ Maximum 8 cards total across all types; ordered: places, entities, events, momen
 Conditional: section hidden when all related_*_ids arrays are empty or all linked objects are unpublished.
 
 ### 4.8 Sponsor Attribution
+This is presentation only: sponsor attribution does not mean that a sponsor funds
+an individual story, and publication does not match sponsors or apply credits.
 Story-level sponsor (from civic_stories sponsor fields):
 
 If sponsor_name IS NOT NULL → render sponsor attribution using story-level fields (sponsor_name, sponsor_link, sponsor_alt_text, sponsor_flat_url).
@@ -398,8 +417,20 @@ Each card links to /stories/[slug].
 
 Conditional: hidden when story_page_settings.show_related_stories = false or fewer than 2 results are found.
 
+### 4.10 Editorial Transparency Report
+
+Render only after the story passes §2.2. The public report describes the published version and its stable source snapshot. Public fields follow the global Editorial Settings visibility matrix; the report must not expose internal editorial notes, raw AI output, Contributor readiness-only metrics, author scores/rankings, or private source details.
+
+Contributors see the full report only for their own story, and authorized Admin staff (CITY_ADMIN, CEO, PLATFORM_ADMIN) see the full report regardless of public toggles. EDITORs see review findings and editorial feedback, not the audience-specific report.
+
+### 4.11 Media Provenance
+
+Render provenance separately from the report and associate it with the relevant media. Display Original Source, Media Subtype, required Transformation Type, Historical Fidelity, and Generated Content Present. Retain source attribution for enhanced, colorized, expanded, reconstructed, or panorama-converted historical media. Do not expose private source details.
+
 ## 5. story_page_settings Table
 City Admins may configure Story Page behaviour per story. This table is new and must be added to DATA_MODEL.md §2 under the Page Configuration Tables group (alongside civic_object_page_settings added by OBJECT_PAGE_MODEL.md).
+
+Per-story page settings control presentation only. Editorial Settings and public transparency-report toggles are global/platform-wide in v1; they are not per-city or per-story page settings.
 
 CREATE TABLE story_page_settings (
   -- ── Identity ──────────────────────────────────────────────────────────────
@@ -530,6 +561,8 @@ Fetch up to 4 related stories using the overlap query (§4.9).
 
 Fetch story_page_settings for the story.
 
+Fetch only approved public transparency-report fields after the story passes §2.2, based on the published story/source snapshot. Do not fetch or forward private source details, internal review notes, raw AI output, or non-public readiness data to public components.
+
 Use the server-side anon Supabase client (createServerClient) for all public loader queries.
 
 Browser client is used only for client-side interactions (e.g., hotspot fetches).
@@ -543,7 +576,7 @@ civic_stories (primary; gate: review_status = 'published', safety_hold = false, 
 
 contributors / admin_users (contributor display name and avatar)
 
-production_units (content_tier; via production_unit_id)
+production_units (content_tier; target story linkage, physical lookup unverified)
 
 civic_places, civic_entities, civic_events, civic_moments (via related_*_ids arrays)
 
@@ -624,7 +657,8 @@ remains owned by the civic place; a story-owned panorama is a separate
 `panoramas` row with `civic_object_type = 'civic_story'`.
 
 ## 9. Relationship to Production Units
-When a story is published (CITY_ADMIN_WORKFLOW.md §11.4), a production_units row is created automatically. The Story Page consumes the production_unit for:
+At a story's original publication (CITY_ADMIN_WORKFLOW.md §11.4), one production
+unit is created. The Story Page consumes the production unit for:
 
 Content tier badge (§4.3) — production_units.content_tier.
 
@@ -632,14 +666,12 @@ Production attribution (when story_page_settings.show_production_attribution = t
 
 The Story Page never surfaces gross_cost, contributor_payout, editor_payout, net_city_cost, or any payout detail publicly. These are internal financial fields (RATE_CARD.md §3).
 
-### 9.1 production_unit_id FK
-civic_stories does not currently carry a production_unit_id FK column in DATA_MODEL.md §3. `production_units` carries `story_id → civic_stories.id` (DATA_MODEL.md §3). The Story Page resolves `content_tier` via reverse join:
+### 9.1 Story-to-unit linkage
 
-```sql
-SELECT content_tier
-FROM   production_units
-WHERE  story_id = :civic_story_id
-LIMIT  1;
+The target relationship is exactly one story per production unit and at most one
+unit per story. The earlier preflight did not find a story FK on the deployed
+`production_units` table; the physical linkage and Story Page lookup are not verified.
+Visibility restoration and republishing do not create an additional unit.
 
 ## 10. City Admin Workflow — Story Page Configuration
 City Admins access Story Page settings from the Publication Queue or from the Object Manager's story list:
@@ -666,8 +698,12 @@ Enable AR button (gated behind global AR launch flag)
 
 Set canonical URL (CEO authorization required for cross-city)
 
+This settings screen does not control editorial thresholds or transparency-report field toggles. Editorial Settings are global/platform-wide in v1; city-specific editorial thresholds are not supported.
+
 ## 11. Audit Log Wiring
 All story_page_settings mutations are written to admin_action_logs.
+
+`admin_action_logs` records operational actions, including page-settings changes and the operational publication/review actions defined by the existing audit contract. It is not a substitute for editorial review history (`story_reviews`) or CITY_ADMIN publication decision history (`publication_decisions`); those records express the review findings and publication outcome, respectively. The records are complementary.
 
 domain       = 'editorial'
 entity_type  = 'story_page_settings'

@@ -1,0 +1,175 @@
+Environment:
+Production
+
+Generated:
+2026-12-14 14:36 PST
+
+Read-only catalog export
+for Phase 0 verification.
+
+schemaname,tablename,indexname,indexdef
+public,ad_clicks_DEPRECATED,ad_clicks_pkey,"CREATE UNIQUE INDEX ad_clicks_pkey ON public.""ad_clicks_DEPRECATED"" USING btree (id)"
+public,ad_creatives_DEPRECATED,ad_creatives_pkey,"CREATE UNIQUE INDEX ad_creatives_pkey ON public.""ad_creatives_DEPRECATED"" USING btree (id)"
+public,ad_impressions_DEPRECATED,ad_impressions_pkey,"CREATE UNIQUE INDEX ad_impressions_pkey ON public.""ad_impressions_DEPRECATED"" USING btree (id)"
+public,ad_slots_DEPRECATED,ad_slots_pkey,"CREATE UNIQUE INDEX ad_slots_pkey ON public.""ad_slots_DEPRECATED"" USING btree (id)"
+public,admin_action_logs,admin_action_logs_pkey,CREATE UNIQUE INDEX admin_action_logs_pkey ON public.admin_action_logs USING btree (id)
+public,admin_action_logs,idx_admin_action_logs_actor_user_id,CREATE INDEX idx_admin_action_logs_actor_user_id ON public.admin_action_logs USING btree (actor_user_id)
+public,admin_action_logs,idx_admin_action_logs_domain_created_at,"CREATE INDEX idx_admin_action_logs_domain_created_at ON public.admin_action_logs USING btree (domain, created_at DESC)"
+public,admin_action_logs,idx_admin_action_logs_entity_type_entity_id,"CREATE INDEX idx_admin_action_logs_entity_type_entity_id ON public.admin_action_logs USING btree (entity_type, entity_id)"
+public,admin_action_logs,idx_admin_action_logs_target_user_id,CREATE INDEX idx_admin_action_logs_target_user_id ON public.admin_action_logs USING btree (target_user_id)
+public,admin_override_logs,admin_override_logs_pkey,CREATE UNIQUE INDEX admin_override_logs_pkey ON public.admin_override_logs USING btree (id)
+public,admin_users,admin_users_email_key,CREATE UNIQUE INDEX admin_users_email_key ON public.admin_users USING btree (email)
+public,admin_users,admin_users_pkey,CREATE UNIQUE INDEX admin_users_pkey ON public.admin_users USING btree (id)
+public,ai_response_cache,ai_response_cache_cache_key_key,CREATE UNIQUE INDEX ai_response_cache_cache_key_key ON public.ai_response_cache USING btree (cache_key)
+public,ai_response_cache,ai_response_cache_pkey,CREATE UNIQUE INDEX ai_response_cache_pkey ON public.ai_response_cache USING btree (id)
+public,ai_response_cache,idx_ai_cache_created_at,CREATE INDEX idx_ai_cache_created_at ON public.ai_response_cache USING btree (created_at)
+public,ai_response_cache,idx_ai_cache_key,CREATE INDEX idx_ai_cache_key ON public.ai_response_cache USING btree (cache_key)
+public,ai_usage_logs,ai_usage_logs_pkey,CREATE UNIQUE INDEX ai_usage_logs_pkey ON public.ai_usage_logs USING btree (id)
+public,ai_usage_logs,idx_ai_usage_created_at,CREATE INDEX idx_ai_usage_created_at ON public.ai_usage_logs USING btree (created_at)
+public,ai_usage_logs,idx_ai_usage_endpoint,CREATE INDEX idx_ai_usage_endpoint ON public.ai_usage_logs USING btree (endpoint)
+public,ai_usage_logs,idx_ai_usage_logs_user_id,CREATE INDEX idx_ai_usage_logs_user_id ON public.ai_usage_logs USING btree (user_id)
+public,ai_usage_logs,idx_ai_usage_user_id,CREATE INDEX idx_ai_usage_user_id ON public.ai_usage_logs USING btree (user_id)
+public,audit_logs,audit_logs_pkey,CREATE UNIQUE INDEX audit_logs_pkey ON public.audit_logs USING btree (id)
+public,cities,cities_domain_key,CREATE UNIQUE INDEX cities_domain_key ON public.cities USING btree (domain)
+public,cities,cities_pkey,CREATE UNIQUE INDEX cities_pkey ON public.cities USING btree (id)
+public,cities,cities_slug_key,CREATE UNIQUE INDEX cities_slug_key ON public.cities USING btree (slug)
+public,city_brand_settings,city_brand_settings_city_id_key,CREATE UNIQUE INDEX city_brand_settings_city_id_key ON public.city_brand_settings USING btree (city_id)
+public,city_brand_settings,city_brand_settings_pkey,CREATE UNIQUE INDEX city_brand_settings_pkey ON public.city_brand_settings USING btree (id)
+public,city_budget,city_budget_pkey,CREATE UNIQUE INDEX city_budget_pkey ON public.city_budget USING btree (id)
+public,city_design_system,city_design_system_city_id_idx,CREATE INDEX city_design_system_city_id_idx ON public.city_design_system USING btree (city_id)
+public,city_design_system,city_design_system_city_id_key,CREATE UNIQUE INDEX city_design_system_city_id_key ON public.city_design_system USING btree (city_id)
+public,city_design_system,city_design_system_pkey,CREATE UNIQUE INDEX city_design_system_pkey ON public.city_design_system USING btree (id)
+public,city_design_system,city_design_system_updated_at_idx,CREATE INDEX city_design_system_updated_at_idx ON public.city_design_system USING btree (updated_at)
+public,city_feature_toggles,city_feature_toggles_city_id_feature_name_key,"CREATE UNIQUE INDEX city_feature_toggles_city_id_feature_name_key ON public.city_feature_toggles USING btree (city_id, feature_name)"
+public,city_feature_toggles,city_feature_toggles_pkey,CREATE UNIQUE INDEX city_feature_toggles_pkey ON public.city_feature_toggles USING btree (id)
+public,city_freeze_events,city_freeze_events_pkey,CREATE UNIQUE INDEX city_freeze_events_pkey ON public.city_freeze_events USING btree (id)
+public,city_navigation,city_navigation_city_id_idx,CREATE UNIQUE INDEX city_navigation_city_id_idx ON public.city_navigation USING btree (city_id)
+public,city_navigation,city_navigation_pkey,CREATE UNIQUE INDEX city_navigation_pkey ON public.city_navigation USING btree (id)
+public,city_prompts,city_prompts_domain_key,CREATE UNIQUE INDEX city_prompts_domain_key ON public.city_prompts USING btree (domain)
+public,city_prompts,city_prompts_pkey,CREATE UNIQUE INDEX city_prompts_pkey ON public.city_prompts USING btree (id)
+public,city_safety_settings,city_safety_settings_city_id_key,CREATE UNIQUE INDEX city_safety_settings_city_id_key ON public.city_safety_settings USING btree (city_id)
+public,city_safety_settings,city_safety_settings_pkey,CREATE UNIQUE INDEX city_safety_settings_pkey ON public.city_safety_settings USING btree (id)
+public,civic_artifacts,civic_artifacts_pkey,CREATE UNIQUE INDEX civic_artifacts_pkey ON public.civic_artifacts USING btree (id)
+public,civic_artifacts,civic_artifacts_slug_key,CREATE UNIQUE INDEX civic_artifacts_slug_key ON public.civic_artifacts USING btree (slug)
+public,civic_entities,civic_entities_pkey,CREATE UNIQUE INDEX civic_entities_pkey ON public.civic_entities USING btree (id)
+public,civic_entities,civic_entities_slug_key,CREATE UNIQUE INDEX civic_entities_slug_key ON public.civic_entities USING btree (slug)
+public,civic_eras,civic_eras_pkey,CREATE UNIQUE INDEX civic_eras_pkey ON public.civic_eras USING btree (id)
+public,civic_eras,civic_eras_slug_key,CREATE UNIQUE INDEX civic_eras_slug_key ON public.civic_eras USING btree (slug)
+public,civic_events,civic_events_pkey,CREATE UNIQUE INDEX civic_events_pkey ON public.civic_events USING btree (id)
+public,civic_events,civic_events_slug_key,CREATE UNIQUE INDEX civic_events_slug_key ON public.civic_events USING btree (slug)
+public,civic_media_attachments,civic_media_attachments_asset_idx,CREATE INDEX civic_media_attachments_asset_idx ON public.civic_media_attachments USING btree (media_asset_id)
+public,civic_media_attachments,civic_media_attachments_city_idx,CREATE INDEX civic_media_attachments_city_idx ON public.civic_media_attachments USING btree (city_id)
+public,civic_media_attachments,civic_media_attachments_object_idx,"CREATE INDEX civic_media_attachments_object_idx ON public.civic_media_attachments USING btree (civic_object_type, civic_object_id, role, display_order)"
+public,civic_media_attachments,civic_media_attachments_pkey,CREATE UNIQUE INDEX civic_media_attachments_pkey ON public.civic_media_attachments USING btree (id)
+public,civic_media_attachments,civic_media_attachments_primary_role_uidx,"CREATE UNIQUE INDEX civic_media_attachments_primary_role_uidx ON public.civic_media_attachments USING btree (city_id, civic_object_id, civic_object_type, role) WHERE (role = ANY (ARRAY['hero'::text, 'thumbnail'::text]))"
+public,civic_moments,civic_moments_slug_key,CREATE UNIQUE INDEX civic_moments_slug_key ON public.civic_moments USING btree (slug)
+public,civic_moments,moments_pkey,CREATE UNIQUE INDEX moments_pkey ON public.civic_moments USING btree (id)
+public,civic_neighborhoods,neighborhoods_pkey,CREATE UNIQUE INDEX neighborhoods_pkey ON public.civic_neighborhoods USING btree (id)
+public,civic_object_page_settings,civic_object_page_settings_civic_object_id_civic_object_typ_key,"CREATE UNIQUE INDEX civic_object_page_settings_civic_object_id_civic_object_typ_key ON public.civic_object_page_settings USING btree (civic_object_id, civic_object_type)"
+public,civic_object_page_settings,civic_object_page_settings_pkey,CREATE UNIQUE INDEX civic_object_page_settings_pkey ON public.civic_object_page_settings USING btree (id)
+public,civic_object_suggestions,civic_object_suggestions_pkey,CREATE UNIQUE INDEX civic_object_suggestions_pkey ON public.civic_object_suggestions USING btree (id)
+public,civic_places,civic_places_pkey,CREATE UNIQUE INDEX civic_places_pkey ON public.civic_places USING btree (id)
+public,civic_places,civic_places_slug_key,CREATE UNIQUE INDEX civic_places_slug_key ON public.civic_places USING btree (slug)
+public,civic_relationships,civic_relationships_pkey,CREATE UNIQUE INDEX civic_relationships_pkey ON public.civic_relationships USING btree (id)
+public,civic_stories,civic_stories_safety_hold_idx,"CREATE INDEX civic_stories_safety_hold_idx ON public.civic_stories USING btree (city_id, safety_hold)"
+public,civic_stories,stories_pkey,CREATE UNIQUE INDEX stories_pkey ON public.civic_stories USING btree (id)
+public,contributors,contributors_pkey,CREATE UNIQUE INDEX contributors_pkey ON public.contributors USING btree (id)
+public,contributors,idx_contributors_auth_user_id,CREATE INDEX idx_contributors_auth_user_id ON public.contributors USING btree (auth_user_id)
+public,contributors,idx_contributors_city_id,CREATE INDEX idx_contributors_city_id ON public.contributors USING btree (city_id)
+public,creative_assets,creative_assets_pkey,CREATE UNIQUE INDEX creative_assets_pkey ON public.creative_assets USING btree (asset_id)
+public,event_eras,event_eras_pkey,CREATE UNIQUE INDEX event_eras_pkey ON public.event_eras USING btree (id)
+public,flag_events,flag_events_pkey,CREATE UNIQUE INDEX flag_events_pkey ON public.flag_events USING btree (id)
+public,flag_events,idx_flag_events_city_id,CREATE INDEX idx_flag_events_city_id ON public.flag_events USING btree (city_id)
+public,flag_events,idx_flag_events_created_at,CREATE INDEX idx_flag_events_created_at ON public.flag_events USING btree (created_at DESC)
+public,flag_events,idx_flag_events_entity_id,CREATE INDEX idx_flag_events_entity_id ON public.flag_events USING btree (entity_id)
+public,flag_events,idx_flag_events_entity_type,CREATE INDEX idx_flag_events_entity_type ON public.flag_events USING btree (entity_type)
+public,flag_events,idx_flag_events_user_id,CREATE INDEX idx_flag_events_user_id ON public.flag_events USING btree (user_id)
+public,fraud_contributor_state,fraud_contributor_state_contributor_id_key,CREATE UNIQUE INDEX fraud_contributor_state_contributor_id_key ON public.fraud_contributor_state USING btree (contributor_id)
+public,fraud_contributor_state,idx_fraud_contributor_state_score,CREATE INDEX idx_fraud_contributor_state_score ON public.fraud_contributor_state USING btree (fraud_score)
+public,fraud_contributor_state,idx_fraud_state_city_id,CREATE INDEX idx_fraud_state_city_id ON public.fraud_contributor_state USING btree (city_id)
+public,fraud_contributor_state,idx_fraud_state_contributor_id,CREATE INDEX idx_fraud_state_contributor_id ON public.fraud_contributor_state USING btree (contributor_id)
+public,fraud_rules,fraud_rules_pkey,CREATE UNIQUE INDEX fraud_rules_pkey ON public.fraud_rules USING btree (id)
+public,fraud_rules,idx_fraud_rules_signal_type,CREATE INDEX idx_fraud_rules_signal_type ON public.fraud_rules USING btree (applies_to_signal_type)
+public,fraud_signals,fraud_signals_pkey,CREATE UNIQUE INDEX fraud_signals_pkey ON public.fraud_signals USING btree (id)
+public,fraud_signals,idx_fraud_signals_city_id,CREATE INDEX idx_fraud_signals_city_id ON public.fraud_signals USING btree (city_id)
+public,fraud_signals,idx_fraud_signals_created_at,CREATE INDEX idx_fraud_signals_created_at ON public.fraud_signals USING btree (created_at)
+public,fraud_signals,idx_fraud_signals_signal_type,CREATE INDEX idx_fraud_signals_signal_type ON public.fraud_signals USING btree (signal_type)
+public,fraud_signals,idx_fraud_signals_user_id,CREATE INDEX idx_fraud_signals_user_id ON public.fraud_signals USING btree (user_id)
+public,game_scores,game_scores_pkey,CREATE UNIQUE INDEX game_scores_pkey ON public.game_scores USING btree (id)
+public,game_scores,idx_game_scores_city_type,"CREATE INDEX idx_game_scores_city_type ON public.game_scores USING btree (city_name, game_type)"
+public,game_scores,idx_game_scores_user_game,"CREATE INDEX idx_game_scores_user_game ON public.game_scores USING btree (user_id, game_id)"
+public,game_users,game_users_pkey,CREATE UNIQUE INDEX game_users_pkey ON public.game_users USING btree (id)
+public,game_users,game_users_user_id_unique,CREATE UNIQUE INDEX game_users_user_id_unique ON public.game_users USING btree (user_id)
+public,games,games_pkey,CREATE UNIQUE INDEX games_pkey ON public.games USING btree (id)
+public,global_brand_settings,global_brand_settings_pkey,CREATE UNIQUE INDEX global_brand_settings_pkey ON public.global_brand_settings USING btree (id)
+public,global_content_settings,global_content_settings_pkey,CREATE UNIQUE INDEX global_content_settings_pkey ON public.global_content_settings USING btree (id)
+public,global_feature_toggles,global_feature_toggles_feature_name_key,CREATE UNIQUE INDEX global_feature_toggles_feature_name_key ON public.global_feature_toggles USING btree (feature_name)
+public,global_feature_toggles,global_feature_toggles_pkey,CREATE UNIQUE INDEX global_feature_toggles_pkey ON public.global_feature_toggles USING btree (id)
+public,global_permissions,global_permissions_pkey,CREATE UNIQUE INDEX global_permissions_pkey ON public.global_permissions USING btree (id)
+public,global_safety_settings,global_safety_settings_pkey,CREATE UNIQUE INDEX global_safety_settings_pkey ON public.global_safety_settings USING btree (id)
+public,global_settings,global_settings_pkey,CREATE UNIQUE INDEX global_settings_pkey ON public.global_settings USING btree (id)
+public,hotspots,hotspots_pkey,CREATE UNIQUE INDEX hotspots_pkey ON public.hotspots USING btree (id)
+public,hotspots,idx_hotspots_active,"CREATE INDEX idx_hotspots_active ON public.hotspots USING btree (panorama_id, display_order) WHERE (is_active = true)"
+public,hotspots,idx_hotspots_city_id,CREATE INDEX idx_hotspots_city_id ON public.hotspots USING btree (city_id)
+public,hotspots,idx_hotspots_panorama_id,CREATE INDEX idx_hotspots_panorama_id ON public.hotspots USING btree (panorama_id)
+public,hotspots,idx_hotspots_target,"CREATE INDEX idx_hotspots_target ON public.hotspots USING btree (target_type, target_id) WHERE (target_id IS NOT NULL)"
+public,media_assets,media_assets_pkey,CREATE UNIQUE INDEX media_assets_pkey ON public.media_assets USING btree (id)
+public,media_assets,media_assets_storage_location_uidx,"CREATE UNIQUE INDEX media_assets_storage_location_uidx ON public.media_assets USING btree (storage_bucket, storage_path) WHERE ((storage_bucket IS NOT NULL) AND (storage_path IS NOT NULL))"
+public,media_assets,media_assets_uploaded_by_idx,CREATE INDEX media_assets_uploaded_by_idx ON public.media_assets USING btree (uploaded_by) WHERE (uploaded_by IS NOT NULL)
+public,moment_entities,moment_entity_links_pkey,CREATE UNIQUE INDEX moment_entity_links_pkey ON public.moment_entities USING btree (id)
+public,moment_eras,moment_eras_pkey,CREATE UNIQUE INDEX moment_eras_pkey ON public.moment_eras USING btree (id)
+public,moment_neighborhoods,moment_neighborhoods_pkey,CREATE UNIQUE INDEX moment_neighborhoods_pkey ON public.moment_neighborhoods USING btree (id)
+public,moment_places,moment_places_pkey,CREATE UNIQUE INDEX moment_places_pkey ON public.moment_places USING btree (id)
+public,moment_stories,moment_story_links_pkey,CREATE UNIQUE INDEX moment_story_links_pkey ON public.moment_stories USING btree (id)
+public,osm_boundary_preparation_candidates,osm_boundary_preparation_candidates_pkey,CREATE UNIQUE INDEX osm_boundary_preparation_candidates_pkey ON public.osm_boundary_preparation_candidates USING btree (id)
+public,osm_boundary_preparation_candidates,osm_boundary_preparation_candidates_preparation_id_id_key,"CREATE UNIQUE INDEX osm_boundary_preparation_candidates_preparation_id_id_key ON public.osm_boundary_preparation_candidates USING btree (preparation_id, id)"
+public,osm_boundary_preparation_candidates,osm_boundary_preparation_candidates_preparation_id_version_key,"CREATE UNIQUE INDEX osm_boundary_preparation_candidates_preparation_id_version_key ON public.osm_boundary_preparation_candidates USING btree (preparation_id, version)"
+public,osm_boundary_preparations,osm_boundary_preparations_pkey,CREATE UNIQUE INDEX osm_boundary_preparations_pkey ON public.osm_boundary_preparations USING btree (id)
+public,osm_city_boundaries,osm_city_boundaries_pkey,CREATE UNIQUE INDEX osm_city_boundaries_pkey ON public.osm_city_boundaries USING btree (id)
+public,osm_ingestion_batches,osm_ingestion_batches_pkey,CREATE UNIQUE INDEX osm_ingestion_batches_pkey ON public.osm_ingestion_batches USING btree (id)
+public,osm_ingestion_items,osm_ingestion_items_batch_id_external_id_key,"CREATE UNIQUE INDEX osm_ingestion_items_batch_id_external_id_key ON public.osm_ingestion_items USING btree (batch_id, external_id)"
+public,osm_ingestion_items,osm_ingestion_items_pkey,CREATE UNIQUE INDEX osm_ingestion_items_pkey ON public.osm_ingestion_items USING btree (id)
+public,osm_place_source_links,osm_place_source_links_pkey,"CREATE UNIQUE INDEX osm_place_source_links_pkey ON public.osm_place_source_links USING btree (source_name, external_id)"
+public,panoramas,panoramas_city_status_idx,"CREATE INDEX panoramas_city_status_idx ON public.panoramas USING btree (city_id, status)"
+public,panoramas,panoramas_object_idx,"CREATE INDEX panoramas_object_idx ON public.panoramas USING btree (civic_object_type, civic_object_id)"
+public,panoramas,panoramas_object_order_idx,"CREATE INDEX panoramas_object_order_idx ON public.panoramas USING btree (civic_object_type, civic_object_id, display_order, created_at, id) WHERE (status = 'published'::text)"
+public,panoramas,panoramas_pkey,CREATE UNIQUE INDEX panoramas_pkey ON public.panoramas USING btree (id)
+public,payout_batch_items,payout_batch_items_pkey,CREATE UNIQUE INDEX payout_batch_items_pkey ON public.payout_batch_items USING btree (id)
+public,payout_batches,payout_batches_batch_ref_key,CREATE UNIQUE INDEX payout_batches_batch_ref_key ON public.payout_batches USING btree (batch_ref)
+public,payout_batches,payout_batches_pkey,CREATE UNIQUE INDEX payout_batches_pkey ON public.payout_batches USING btree (id)
+public,platform_settings,platform_settings_new_pkey,CREATE UNIQUE INDEX platform_settings_new_pkey ON public.platform_settings USING btree (id)
+public,platform_settings,platform_settings_new_user_id_key,CREATE UNIQUE INDEX platform_settings_new_user_id_key ON public.platform_settings USING btree (user_id)
+public,points_ledger,points_ledger_campaign_idx,CREATE INDEX points_ledger_campaign_idx ON public.points_ledger USING btree (campaign_id)
+public,points_ledger,points_ledger_city_idx,CREATE INDEX points_ledger_city_idx ON public.points_ledger USING btree (city_slug)
+public,points_ledger,points_ledger_game_idx,CREATE INDEX points_ledger_game_idx ON public.points_ledger USING btree (game_id)
+public,points_ledger,points_ledger_pkey,CREATE UNIQUE INDEX points_ledger_pkey ON public.points_ledger USING btree (id)
+public,points_ledger,points_ledger_user_idx,CREATE INDEX points_ledger_user_idx ON public.points_ledger USING btree (user_id)
+public,production_units,production_units_pkey,CREATE UNIQUE INDEX production_units_pkey ON public.production_units USING btree (id)
+public,profiles,profiles_pkey,CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)
+public,profiles,profiles_user_id_key,CREATE UNIQUE INDEX profiles_user_id_key ON public.profiles USING btree (user_id)
+public,rate_limit_events,idx_rate_limit_user_action,"CREATE INDEX idx_rate_limit_user_action ON public.rate_limit_events USING btree (user_id, action)"
+public,rate_limit_events,rate_limit_events_pkey,CREATE UNIQUE INDEX rate_limit_events_pkey ON public.rate_limit_events USING btree (id)
+public,raw_ingestion,raw_ingestion_pkey,CREATE UNIQUE INDEX raw_ingestion_pkey ON public.raw_ingestion USING btree (id)
+public,relationship_governance_idempotency,relationship_governance_idempotency_pkey,"CREATE UNIQUE INDEX relationship_governance_idempotency_pkey ON public.relationship_governance_idempotency USING btree (actor_admin_id, rpc_name, idempotency_key)"
+public,roles,roles_name_key,CREATE UNIQUE INDEX roles_name_key ON public.roles USING btree (name)
+public,roles,roles_pkey,CREATE UNIQUE INDEX roles_pkey ON public.roles USING btree (id)
+public,search_index,idx_search_index_city_id,CREATE INDEX idx_search_index_city_id ON public.search_index USING btree (city_id)
+public,search_index,idx_search_index_entity,"CREATE UNIQUE INDEX idx_search_index_entity ON public.search_index USING btree (entity_type, entity_id, facet)"
+public,search_index,idx_search_index_published,"CREATE INDEX idx_search_index_published ON public.search_index USING btree (city_id, entity_type) WHERE (is_published = true)"
+public,search_index,idx_search_index_recency,"CREATE INDEX idx_search_index_recency ON public.search_index USING btree (city_id, source_updated_at DESC) WHERE (is_published = true)"
+public,search_index,idx_search_index_title_trgm,CREATE INDEX idx_search_index_title_trgm ON public.search_index USING gin (title gin_trgm_ops)
+public,search_index,idx_search_index_vector,CREATE INDEX idx_search_index_vector ON public.search_index USING gin (search_vector)
+public,search_index,search_index_pkey,CREATE UNIQUE INDEX search_index_pkey ON public.search_index USING btree (id)
+public,security_audit_log,idx_security_audit_log_user_id,CREATE INDEX idx_security_audit_log_user_id ON public.security_audit_log USING btree (user_id)
+public,security_audit_log,security_audit_log_pkey,CREATE UNIQUE INDEX security_audit_log_pkey ON public.security_audit_log USING btree (id)
+public,sponsor_allocations,sponsor_allocations_pkey,CREATE UNIQUE INDEX sponsor_allocations_pkey ON public.sponsor_allocations USING btree (id)
+public,sponsor_profiles,sponsor_profiles_pkey,CREATE UNIQUE INDEX sponsor_profiles_pkey ON public.sponsor_profiles USING btree (sponsor_id)
+public,sponsors_DEPRECATED,sponsors_pkey,"CREATE UNIQUE INDEX sponsors_pkey ON public.""sponsors_DEPRECATED"" USING btree (id)"
+public,sponsors_DEPRECATED,sponsors_slug_key,"CREATE UNIQUE INDEX sponsors_slug_key ON public.""sponsors_DEPRECATED"" USING btree (slug)"
+public,sponsorship_campaigns,sponsorship_campaigns_pkey,CREATE UNIQUE INDEX sponsorship_campaigns_pkey ON public.sponsorship_campaigns USING btree (campaign_id)
+public,sponsorship_placements,sponsorship_placements_pkey,CREATE UNIQUE INDEX sponsorship_placements_pkey ON public.sponsorship_placements USING btree (placement_id)
+public,story_page_settings,story_page_settings_civic_story_id_key,CREATE UNIQUE INDEX story_page_settings_civic_story_id_key ON public.story_page_settings USING btree (civic_story_id)
+public,story_page_settings,story_page_settings_pkey,CREATE UNIQUE INDEX story_page_settings_pkey ON public.story_page_settings USING btree (id)
+public,user_roles,idx_user_roles_user_id,CREATE INDEX idx_user_roles_user_id ON public.user_roles USING btree (user_id)
+public,user_roles,user_roles_pkey,CREATE UNIQUE INDEX user_roles_pkey ON public.user_roles USING btree (id)
+public,user_roles,user_roles_unique,"CREATE UNIQUE INDEX user_roles_unique ON public.user_roles USING btree (user_id, role_id)"

@@ -12,8 +12,8 @@ Defines the responsibilities, permissions, and workflows for City Admins across 
 - ingestion review
 - editorial coordination
 - **immersive media curation (panoramas and hotspots)** ← new
-- budget management
-- sponsor allocations
+- operation within approved city budgets
+- city sponsorship coordination
 - payouts
 - brand & theme management
 - safety & governance actions
@@ -28,16 +28,15 @@ City Admins are the operational stewards of each city.
 
 City Admins may:
 - SELECT/UPDATE civic_* tables for their city
-- SELECT sponsor_allocations
+- view available city budget
 - SELECT production_units
-- INSERT payout_batch_items
+- assemble payout batches containing existing payout items
 - UPDATE city_brand_settings (draft)
 - UPDATE city_design_system (draft)
 - Approve/hide civic objects
 - Upload 360° media
 - Accept AI suggestions
 - Escalate objects to CEO
-- Transition production_units → city_published
 - **INSERT/UPDATE/DELETE panoramas for their city** ← new
 - **INSERT/UPDATE/DELETE hotspots for their city** ← new
 - **Publish and archive panoramas** ← new
@@ -50,6 +49,8 @@ City Admins may NOT:
 - publish themes
 - publish brand settings
 - finalize payouts
+- set, increase, decrease, suspend, or reallocate budget ceilings or allocations
+- create, modify, delete, or change rules for sponsor allocations
 - override CEO decisions
 - modify global settings
 - access raw_ingestion
@@ -108,10 +109,8 @@ object types.
 
 City Admins:
 - publish editor-approved stories
-- production_units are created automatically by the system at publication time
-- transition production_units → city_published
-- trigger payouts
-- production_units are created automatically at publication time with the content_tier selected by the City Admin
+- original publication creates one production unit for the story with the selected tier
+- publication creates exactly one Contributor and one Editor payout item; CEO authorizes payout batches
 - **configure Story Page settings for published stories (section visibility, inline 360° captions, SEO overrides, VR/AR flags)** ← new
 
 ---
@@ -119,11 +118,14 @@ City Admins:
 ## 5. Budget & Sponsor Workflow
 
 City Admins:
-- view city_budget
-- view sponsor_allocations
+- view available city budget
 - track production_unit costs
-- manage payout_batch_items
+- assemble batches of existing payout items
 - ensure budget compliance
+
+CEO/PLATFORM_ADMIN set and allocate city budgets and maintain reserve. Sponsors
+fund city operations, not individual stories. Publication does not match sponsors
+or expose individual sponsor balances.
 
 ---
 
@@ -395,8 +397,7 @@ Before executing the publish action, City Admin confirms:
 - [ ] `review_notes` is non-empty
 - [ ] `revision_requested = false`
 - [ ] No active legal or safety hold on the story
-- [ ] `city_budget` has sufficient `remaining_cents` to cover `net_city_cost`
-- [ ] Any `sponsor_allocations` attached to the story are active
+- [ ] Available city budget (`allocated_budget_cents - spent_amount_cents`) covers `gross_cost`
 - [ ] Content tier has been selected (required for `production_unit` creation)
 - [ ] `safety_hold = false`
 
@@ -407,20 +408,19 @@ City Admin executes publish. The system performs the following atomically (PUBLI
 1. Sets `review_status = published`
 2. Sets `published_at` and `published_by`
 3. City Admin selects `content_tier` (`'standard' | 'feature' | 'investigation'`) before executing publish. This tier is persisted to `production_units.content_tier` and logged as `tier_selected`.
-4. Creates a `production_unit`
-5. Debits `city_budget` by `production_unit.net_city_cost`
-6. Applies `sponsor_credit` if a matching active `sponsor_allocation` exists
-7. Creates `payout_batch_item` candidates
-8. Emits a `story.published` event
-9. **Creates a `story_page_settings` row with all defaults** (via trigger; STORY_PAGE_MODEL.md §5.1) ← new
+4. Creates exactly one `production_unit` for the story
+5. Increases city spending by `gross_cost`, without sponsor matching
+6. Creates one Contributor item for `story.contributor_id` and one Editor item for `story.editor_id`; no additional items are permitted
+7. Records the publication event
+8. **Creates a `story_page_settings` row with all defaults** (see STORY_PAGE_MODEL.md §5.1)
 
 ### 11.5 Unpublish Action
 
 City Admin may unpublish a live story:
 - `review_status` reverts to `approved`; story re-enters the Publication Queue
 - `production_unit` remains intact; `city_budget` debit is not reversed
-- If `payout_batch_item` is still pending, City Admin may remove it with a required note
-- If `payout_batch` has already been authorized by the CEO, payout cannot be reversed
+- Earned payout items remain eligible; unpublish, restore, and republish create no
+  additional production unit, payout item, budget effect, or financial event
 
 ### 11.6 Story Page Settings
 
@@ -582,7 +582,7 @@ All City Admin actions are written exclusively to `admin_action_logs`. No City A
 | Editorial | `story_submitted`, `story_review_started`, `story_revision_requested`, `story_revision_resubmitted`, `story_editorially_approved`, `story_rejected`, `story_marked_unpublishable`, `story_published`, `story_unpublished`, `production_unit_created`, `tier_selected`, **`story_page_settings_edited`** |
 | Civic | `object_created`, `metadata_edited`, `object_approved`, `object_hidden`, `object_restored`, `object_merged`, `object_escalated`, `object_overridden`, `media_uploaded`, `media_attached`, `media_detached`, `media_reordered`, `media_primary_changed`, `suggestion_accepted`, `suggestion_rejected`, **`page_settings_edited`** |
 | Budget | `payout_batch_created`, `payout_batch_item_added`, `payout_batch_item_removed` |
-| Sponsor | `sponsor_credit_applied` |
+| Sponsor | Administrative sponsorship events; publication applies no story-level sponsor credit |
 | Brand | `brand_draft_edited`, `design_draft_edited`, `draft_submitted_for_review` |
 | Safety | `content_flagged`, `safety_hold_placed`, `safety_hold_lifted`, `escalated_to_ceo`, `harmful_content_removed`, `safety_enforcement_action` |
 | Navigation | `navigation_item_created`, `navigation_item_updated`, `navigation_item_deleted`, **`panorama_created`**, **`panorama_published`**, **`panorama_unpublished`**, **`panorama_archived`**, **`panorama_reordered`**, **`panorama_metadata_edited`**, **`hotspot_placed`**, **`hotspot_updated`**, **`hotspot_activated`**, **`hotspot_deactivated`**, **`hotspot_deleted`** |

@@ -103,7 +103,7 @@ const [inline360Urls] = useState(story.inline_360_urls ?? []);
   const [sponsorAltText, setSponsorAltText] = useState(story.sponsor_alt_text);
 
   // Publish
-  const [isPublished, setIsPublished] = useState(story.is_published);
+  const [isPublished] = useState(story.is_published);
 
   const storyRowDraft = storyDraftKey({
     title,
@@ -212,8 +212,6 @@ const [inline360Urls] = useState(story.inline_360_urls ?? []);
       sponsorLink,
       sponsorAltText,
 
-      isPublished,
-
       existingRelationships: [],
       protection: {
         onSaveStart: () => protection.adapter.begin("story-row"),
@@ -303,9 +301,8 @@ const [inline360Urls] = useState(story.inline_360_urls ?? []);
       />
 
       <StoryPublishForm
-  isPublished={isPublished}
-  setIsPublished={setIsPublished}
-/>
+        isPublished={isPublished}
+      />
 
 <button
   onClick={handleSave}
