@@ -108,7 +108,13 @@ export function ContributorProfileEditor({
       if (!response.ok || typeof result.contributor?.id !== "string") {
         throw new Error(result?.error ?? "Failed to save contributor");
       }
-      toast.success(profile ? "Contributor profile saved" : "Contributor created");
+      toast.success(
+        profile
+          ? "Contributor profile saved"
+          : result.invitation_sent
+            ? "Contributor created and invitation sent"
+            : "Contributor created"
+      );
       onSaved(result.contributor.id);
     } catch (error) {
       console.error("Contributor profile save failed:", error);

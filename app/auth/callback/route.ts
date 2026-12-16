@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-// Administrator invitation callback. Accepts only ?token_hash=…&type=invite.
+// Invitation callback. Accepts only ?token_hash=…&type=invite.
 // Credentials are never logged and the redirect always lands on a clean URL.
 export async function GET(request: NextRequest) {
   const tokenHash = request.nextUrl.searchParams.get("token_hash");

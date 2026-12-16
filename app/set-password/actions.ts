@@ -31,6 +31,8 @@ export async function setPasswordAction(formData: FormData) {
         encodeURIComponent("Your invitation session has expired. Please use your invitation link again.")
     );
   }
+  const isContributorInvite =
+    data.user.user_metadata?.account_type === "contributor";
 
   const fail = (message: string) =>
     redirect(`/set-password?error=${encodeURIComponent(message)}`);
@@ -48,5 +50,8 @@ export async function setPasswordAction(formData: FormData) {
   }
 
   await supabase.auth.signOut();
+  if (isContributorInvite) {
+    redirect("/contributor/login");
+  }
   redirect("/login?success=" + encodeURIComponent("Password set. Please sign in."));
 }

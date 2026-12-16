@@ -14,6 +14,10 @@ export default async function SetPasswordPage({
 }) {
   const supabase = createSupabaseServerClient();
   const { data } = await supabase.auth.getUser();
+  const signInPath =
+    data.user?.user_metadata?.account_type === "contributor"
+      ? "/contributor/login"
+      : "/login";
 
   if (!data?.user) {
     return (
@@ -21,7 +25,7 @@ export default async function SetPasswordPage({
         title="Set Password"
         description="Your invitation session was not found or has expired."
       >
-        <Link href="/login" className="text-sm font-medium hover:underline">
+        <Link href={signInPath} className="text-sm font-medium hover:underline">
           Go to sign in
         </Link>
       </AuthCard>

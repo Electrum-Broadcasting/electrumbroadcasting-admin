@@ -11,6 +11,33 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
+async function rollbackContributorProvisioning(
+  contributorId: string,
+  authUserId: string | null
+) {
+  const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+  let succeeded = true;
+
+  if (authUserId) {
+    const { error } = await supabase.auth.admin.deleteUser(authUserId);
+    if (error) {
+      console.error("Failed to remove Contributor Auth user after provisioning failure:", error);
+      succeeded = false;
+    }
+  }
+
+  const { error } = await supabase
+    .from("contributors")
+    .delete()
+    .eq("id", contributorId);
+  if (error) {
+    console.error("Failed to remove Contributor profile after provisioning failure:", error);
+    succeeded = false;
+  }
+
+  return succeeded;
+}
+
 type ContributorSafety = {
   id: string;
   city: string;
@@ -105,6 +132,49 @@ export async function POST(request: Request) {
     }
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const escapedEmail = email.replace(/[\\%_]/g, "\\$&");
+    const { data: existingContributors, error: contributorCheckError } = await supabase
+      .from("contributors")
+      .select("id")
+      .ilike("email", escapedEmail)
+      .limit(1);
+
+    if (contributorCheckError) {
+      console.error("Failed to check existing Contributors:", contributorCheckError);
+      return NextResponse.json(
+        { error: "Failed to check existing accounts" },
+        { status: 500 }
+      );
+    }
+    if (existingContributors?.length) {
+      return NextResponse.json(
+        { error: "A Contributor profile with this email already exists." },
+        { status: 409 }
+      );
+    }
+
+    for (let page = 1; ; page++) {
+      const { data: pageData, error: listError } =
+        await supabase.auth.admin.listUsers({ page, perPage: 1000 });
+
+      if (listError || !pageData) {
+        console.error("Failed to check existing Auth users:", listError);
+        return NextResponse.json(
+          { error: "Failed to check existing accounts" },
+          { status: 500 }
+        );
+      }
+
+      if (pageData.users.some((user) => user.email?.toLowerCase() === email)) {
+        return NextResponse.json(
+          { error: "An account with this email already exists. No changes were made." },
+          { status: 409 }
+        );
+      }
+
+      if (pageData.users.length < 1000) break;
+    }
+
     const { data, error } = await supabase
       .from("contributors")
       .insert({
@@ -127,29 +197,98 @@ export async function POST(request: Request) {
       );
     }
 
-    const { error: auditError } = await supabase.rpc("log_admin_action", {
-      actor_user_id: admin.user_id,
-      actor_admin_id: admin.id ?? null,
-      actor_role: admin.role,
-      action: "CONTRIBUTOR_CREATE",
-      domain: "contributors",
-      entity_type: "contributor",
-      entity_id: data.id,
-      target_user_id: null,
-      metadata: { email, city_id: cityId },
-      ip_address: null,
-      user_agent: request.headers.get("user-agent"),
-    });
+    const { data: invitation, error: invitationError } =
+      await supabase.auth.admin.inviteUserByEmail(email, {
+        data: { account_type: "contributor" },
+      });
 
-    if (auditError) {
-      console.error("Contributor created but audit logging failed:", auditError);
+    if (invitationError || !invitation.user) {
+      console.error("Failed to invite Contributor:", invitationError);
+      const cleanedUp = await rollbackContributorProvisioning(
+        data.id,
+        invitation.user?.id ?? null
+      );
       return NextResponse.json(
-        { error: "Contributor was created, but the audit log could not be written" },
+        {
+          error: cleanedUp
+            ? "Contributor invitation failed; no profile was retained."
+            : "Contributor invitation failed and cleanup was incomplete. Contact support.",
+        },
         { status: 500 }
       );
     }
 
-    return NextResponse.json({ contributor: data }, { status: 201 });
+    const { data: linkedContributor, error: linkError } = await supabase
+      .from("contributors")
+      .update({
+        auth_user_id: invitation.user.id,
+        updated_at: new Date().toISOString(),
+        updated_by: admin.user_id,
+      })
+      .eq("id", data.id)
+      .is("auth_user_id", null)
+      .select("id, display_name, email, bio, avatar_url, city_id, is_active")
+      .maybeSingle();
+
+    if (linkError || !linkedContributor) {
+      console.error("Failed to link Contributor profile to Auth user:", linkError);
+      const cleanedUp = await rollbackContributorProvisioning(
+        data.id,
+        invitation.user.id
+      );
+      return NextResponse.json(
+        {
+          error: cleanedUp
+            ? "Contributor account setup failed; no profile was retained."
+            : "Contributor account setup failed and cleanup was incomplete. Contact support.",
+        },
+        { status: 500 }
+      );
+    }
+
+    const { error: createdAuditError } = await supabase.rpc("log_admin_action", {
+      actor_user_id: admin.user_id,
+      actor_admin_id: admin.id ?? null,
+      actor_role: admin.role,
+      action: "contributor_created",
+      domain: "contributors",
+      entity_type: "contributor",
+      entity_id: linkedContributor.id,
+      target_user_id: invitation.user.id,
+      metadata: { email, city_id: cityId, is_active: isActive },
+      ip_address: null,
+      user_agent: request.headers.get("user-agent"),
+    });
+
+    const { error: invitedAuditError } = await supabase.rpc("log_admin_action", {
+      actor_user_id: admin.user_id,
+      actor_admin_id: admin.id ?? null,
+      actor_role: admin.role,
+      action: "contributor_invited",
+      domain: "contributors",
+      entity_type: "contributor",
+      entity_id: linkedContributor.id,
+      target_user_id: invitation.user.id,
+      metadata: { email },
+      ip_address: null,
+      user_agent: request.headers.get("user-agent"),
+    });
+
+    if (createdAuditError || invitedAuditError) {
+      console.error("Contributor was created and invited, but audit logging failed:", {
+        createdAuditError,
+        invitedAuditError,
+      });
+      return NextResponse.json(
+        { error: "Contributor was created and invited, but the audit log could not be written" },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json(
+      { contributor: linkedContributor, invitation_sent: true },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Contributor creation failed:", error);
     return NextResponse.json(

@@ -49,6 +49,23 @@ export async function PATCH(
     }
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const { data: existingContributor, error: existingContributorError } = await supabase
+      .from("contributors")
+      .select("is_active, auth_user_id")
+      .eq("id", params.id)
+      .maybeSingle();
+
+    if (existingContributorError) {
+      console.error("Failed to load Contributor before update:", existingContributorError);
+      return NextResponse.json(
+        { error: "Failed to update contributor" },
+        { status: 500 }
+      );
+    }
+    if (!existingContributor) {
+      return NextResponse.json({ error: "Contributor not found" }, { status: 404 });
+    }
+
     const { data, error } = await supabase
       .from("contributors")
       .update({
@@ -76,16 +93,27 @@ export async function PATCH(
       return NextResponse.json({ error: "Contributor not found" }, { status: 404 });
     }
 
+    const action =
+      existingContributor.is_active === isActive
+        ? "CONTRIBUTOR_PROFILE_UPDATE"
+        : isActive
+          ? "contributor_activated"
+          : "contributor_disabled";
     const { error: auditError } = await supabase.rpc("log_admin_action", {
       actor_user_id: admin.user_id,
       actor_admin_id: admin.id ?? null,
       actor_role: admin.role,
-      action: "CONTRIBUTOR_PROFILE_UPDATE",
+      action,
       domain: "contributors",
       entity_type: "contributor",
       entity_id: data.id,
-      target_user_id: null,
-      metadata: { email, city_id: cityId, is_active: isActive },
+      target_user_id: existingContributor.auth_user_id,
+      metadata: {
+        email,
+        city_id: cityId,
+        previous_is_active: existingContributor.is_active,
+        is_active: isActive,
+      },
       ip_address: null,
       user_agent: request.headers.get("user-agent"),
     });
