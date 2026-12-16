@@ -18,7 +18,7 @@ export default async function AdminLandingPage() {
       redirect("/login?error=No city assigned");
 
     case "EDITOR":
-      redirect("/login?error=Editor access is not yet available");
+      redirect("/editor");
 
     default:
       redirect("/login?error=Unauthorized");

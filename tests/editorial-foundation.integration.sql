@@ -236,6 +236,43 @@ $$;
 RESET ROLE;
 REVOKE SELECT, UPDATE (review_status) ON public.civic_stories FROM authenticated;
 
+INSERT INTO public.admin_users (id, user_id, status, role, city_ids) VALUES
+  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+   'active', 'EDITOR', ARRAY['cccccccc-cccc-4ccc-8ccc-cccccccccccc'::uuid]),
+  ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+   'active', 'CITY_ADMIN', ARRAY['11111111-1111-4111-8111-111111111111'::uuid]);
+
+SELECT set_config('request.jwt.claim.sub', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', false);
+SET ROLE authenticated;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.get_editorial_review_queue()) THEN
+    RAISE EXCEPTION 'Editor saw a story outside their assigned city';
+  END IF;
+  BEGIN
+    PERFORM public.claim_civic_story_for_review(current_setting('test.story_id')::uuid);
+    RAISE EXCEPTION 'Editor claimed a story outside their assigned city';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'Story not found in an assigned city' THEN RAISE; END IF;
+  END;
+END;
+$$;
+RESET ROLE;
+
+SELECT set_config('request.jwt.claim.sub', 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', false);
+SET ROLE authenticated;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.get_editorial_review_queue();
+    RAISE EXCEPTION 'Non-Editor accessed the review queue';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'An active Editor account is required' THEN RAISE; END IF;
+  END;
+END;
+$$;
+RESET ROLE;
+
 SELECT set_config('request.jwt.claim.sub', '55555555-5555-4555-8555-555555555555', false);
 SELECT set_config('request.jwt.claim.role', 'authenticated', false);
 DO $$
@@ -389,6 +426,23 @@ BEGIN
   END IF;
 END;
 $$;
+
+SELECT set_config('request.jwt.claim.sub', '55555555-5555-4555-8555-555555555555', false);
+SELECT set_config('request.jwt.claim.role', 'authenticated', false);
+SET ROLE authenticated;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM public.decide_civic_story_review(
+      current_setting('test.story_id')::uuid, 'approve', 'Premature approval'
+    );
+    RAISE EXCEPTION 'A resubmitted story was approved before its AI review';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'Editorial decisions require a completed AI review' THEN RAISE; END IF;
+  END;
+END;
+$$;
+RESET ROLE;
 
 SELECT set_config('request.jwt.claim.role', 'service_role', false);
 SET ROLE service_role;

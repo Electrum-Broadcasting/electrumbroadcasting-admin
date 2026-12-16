@@ -60,7 +60,7 @@ export async function loginAdminAction(formData: FormData) {
 
   const { data: admin, error: adminError } = await service
     .from("admin_users")
-    .select("status")
+    .select("status, role")
     .eq("auth_uid", authUser.id)
     .maybeSingle();
 
@@ -69,7 +69,7 @@ export async function loginAdminAction(formData: FormData) {
     redirect(INVALID_CREDENTIALS);
   }
 
-  redirect(next);
+  redirect(admin.role === "EDITOR" ? "/editor" : next);
 }
 
 export async function logoutAction() {

@@ -14,6 +14,8 @@ const user = { id: "11111111-1111-4111-8111-111111111111", aud: "authenticated",
 const contributor = { ...user, id: "22222222-2222-4222-8222-222222222222",
   email: "contributor@example.test", user_metadata: { account_type: "contributor" } };
 const mutationError = "Cookies can only be modified in a Server Action or Route Handler";
+const storyId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const cityId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const routes = ["/", "/admin", "/seattle/places", "/seattle/places/create",
   "/seattle/places/example/edit", "/seattle/places/example", "/about"];
 const expectFixed = process.env.AUTH_EXPECT_FIXED === "1";
@@ -29,6 +31,10 @@ function mockSupabase() {
   let adminError = false;
   let contributorDenied = false;
   let contributorPassword = null;
+  let adminRole = "CEO";
+  let reviewStatus = "submitted";
+  let aiReviewStatus = "awaiting_ai";
+  let storyBlocked = false;
   const server = http.createServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
@@ -82,7 +88,29 @@ function mockSupabase() {
         return;
       }
       res.end(JSON.stringify([{ id: user.id, auth_uid: user.id, user_id: user.id, email: user.email,
-        role: "CEO", status: "active", city_ids: [], primary_city_slug: null }]));
+        role: adminRole, status: "active", city_ids: [cityId], primary_city_slug: null }]));
+    } else if (url.pathname === "/rest/v1/rpc/get_editorial_review_queue") {
+      res.end(JSON.stringify([{ story_id: storyId, title: "Synthetic Story", body: "Story body",
+        summary: "Story summary", contributor_name: "Synthetic Contributor", city_id: cityId,
+        submitted_at: "2026-12-01T00:00:00Z", review_status: reviewStatus,
+        editor_id: reviewStatus === "in_review" ? user.id : null, revision_notes: null,
+        ai_review_status: aiReviewStatus, ai_recommendation: aiReviewStatus === "completed" ? "ready" : null,
+        ai_findings: aiReviewStatus === "completed" ? { citations_submitted: 2, competing_interpretations: 1 } : null }]));
+    } else if (url.pathname === "/rest/v1/civic_stories" && url.searchParams.has("id")) {
+      res.end(JSON.stringify([{ id: storyId, city_id: cityId, review_status: reviewStatus,
+        editor_id: reviewStatus === "in_review" ? user.id : null, safety_hold: storyBlocked,
+        is_frozen: false, review_notes: "Existing note" }]));
+    } else if (url.pathname === "/rest/v1/cities") {
+      res.end(JSON.stringify([{ id: cityId, name: "Synthetic City" }]));
+    } else if (url.pathname === "/rest/v1/rpc/claim_civic_story_for_review") {
+      if (aiReviewStatus !== "completed" || storyBlocked) {
+        res.writeHead(400).end(JSON.stringify({ message: "Story is awaiting AI review" }));
+      } else {
+        reviewStatus = "in_review";
+        res.end("null");
+      }
+    } else if (url.pathname === "/rest/v1/rpc/decide_civic_story_review") {
+      res.end("null");
     } else if (url.pathname === "/rest/v1/rpc/get_contributor_stories") {
       if (contributorDenied) {
         res.writeHead(403).end(JSON.stringify({ message: "active, verified Contributor required" }));
@@ -96,7 +124,11 @@ function mockSupabase() {
     }
   });
   return { server, calls, setAdminError: (value) => { adminError = value; },
-    setContributorDenied: (value) => { contributorDenied = value; } };
+    setContributorDenied: (value) => { contributorDenied = value; },
+    setAdminRole: (value) => { adminRole = value; },
+    setReview: (status, ai, blocked = false) => {
+      reviewStatus = status; aiReviewStatus = ai; storyBlocked = blocked;
+    } };
 }
 
 async function unusedPort() {
@@ -391,6 +423,86 @@ test("isolated real Next and synthetic Supabase reproduce the authentication bas
     assert.equal(logout.status, 303);
     assert.match(logout.headers.get("location") || "", /\/login$/);
     assert.match(logout.headers.get("set-cookie") || "", /sb-127-auth-token=;[^,]*max-age=0/i);
+  });
+
+  await t.test("Editor login, queue, AI gate, review actions and role boundary", async () => {
+    const cookie = session("synthetic-valid", "synthetic-refresh", now + 3600);
+    const anonymous = await request("/editor");
+    assert.match(anonymous.headers.get("location") || "", /\/login/);
+    const otherRole = await request("/editor", cookie);
+    assert.match(otherRole.headers.get("location") || "", /\/login/);
+    const contributorRoute = await request("/editor", session("synthetic-contributor", "synthetic-refresh", now + 3600));
+    assert.match(contributorRoute.headers.get("location") || "", /\/login/);
+    mock.setAdminRole("EDITOR");
+    try {
+      const login = await submitAction("/login", undefined, {
+        email: user.email, password: "SyntheticPassword1!", next: "/admin/CEO",
+      }, "Sign In");
+      assert.equal(login.status, 303);
+      assert.match(login.headers.get("location") || "", /\/editor$/);
+      const loginCookie = (login.headers.get("set-cookie") || "").match(/sb-127-auth-token=[^;]+/)?.[0];
+      assert.ok(loginCookie);
+      const landing = await request("/admin", loginCookie);
+      assert.match(landing.headers.get("location") || "", /\/editor$/);
+      const queue = await request("/editor", loginCookie);
+      const queueHtml = await queue.text();
+      assert.equal(queue.status, 200);
+      for (const text of ["Review Queue", "Synthetic Story", "Synthetic Contributor", "Synthetic City", "Awaiting AI Review"]) {
+        assert.match(queueHtml, new RegExp(text));
+      }
+      const expiredEditor = await request("/editor", session("synthetic-expired", "synthetic-refresh", now - 3600));
+      assert.equal(expiredEditor.status, 200);
+      assert.match(expiredEditor.headers.get("set-cookie") || "", /sb-127-auth-token=/);
+      const detailPath = `/editor/stories/${storyId}`;
+      const pending = await request(detailPath, loginCookie);
+      const pendingHtml = await pending.text();
+      assert.match(pendingHtml, /Story body/);
+      assert.match(pendingHtml, /Actions require a completed AI review/);
+      for (const action of ["claim", "approve", "request_revision", "reject"]) {
+        assert.match(pendingHtml, new RegExp(`<button(?=[^>]*value="${action}")(?=[^>]*disabled="")[^>]*>`));
+      }
+      const bypass = await submitAction(detailPath, loginCookie,
+        { storyId, action: "claim" }, "Claim Story");
+      assert.match(decodeURIComponent(bypass.headers.get("location") || ""), /Story is awaiting AI review/);
+
+      mock.setReview("submitted", "completed", true);
+      const heldHtml = await (await request(detailPath, loginCookie)).text();
+      assert.match(heldHtml, /on hold or frozen/);
+      assert.match(heldHtml, /<button(?=[^>]*value="claim")(?=[^>]*disabled="")[^>]*>/);
+
+      mock.setReview("submitted", "completed");
+      const readyHtml = await (await request(detailPath, loginCookie)).text();
+      assert.match(readyHtml, /Citations submitted/);
+      assert.match(readyHtml, /Present \(1 identified\)/);
+      assert.match(readyHtml, /<button(?=[^>]*value="claim")(?![^>]*disabled="")[^>]*>/);
+      const claim = await submitAction(detailPath, loginCookie,
+        { storyId, action: "claim" }, "Claim Story");
+      assert.equal(claim.status, 303);
+      const claimedHtml = await (await request(detailPath, loginCookie)).text();
+      assert.match(claimedHtml, /In Review/);
+      assert.match(claimedHtml, /Existing note/);
+      for (const [action, label] of [["approve", "Approve"], ["request_revision", "Request Revision"], ["reject", "Reject"]]) {
+        assert.match(claimedHtml, new RegExp(`<button(?=[^>]*value="${action}")(?![^>]*disabled="")[^>]*>`));
+        const decision = await submitAction(detailPath, loginCookie,
+          { storyId, action, notes: "Clarify the source." }, label);
+        assert.match(decision.headers.get("location") || "", /\/editor$/);
+        assert.ok(mock.calls.some((call) => call.path === "/rest/v1/rpc/decide_civic_story_review"
+          && JSON.parse(call.body).p_decision === action));
+      }
+      const noNotes = await submitAction(detailPath, loginCookie,
+        { storyId, action: "approve", notes: " " }, "Approve");
+      assert.match(decodeURIComponent(noNotes.headers.get("location") || ""), /Editorial notes are required/);
+      mock.setReview("in_review", "awaiting_ai");
+      const resubmittedHtml = await (await request(detailPath, loginCookie)).text();
+      for (const action of ["approve", "request_revision", "reject"]) {
+        assert.match(resubmittedHtml, new RegExp(`<button(?=[^>]*value="${action}")(?=[^>]*disabled="")[^>]*>`));
+      }
+      const missing = await request("/editor/stories/cccccccc-cccc-4ccc-8ccc-cccccccccccc", loginCookie);
+      assert.equal(missing.status, 404);
+    } finally {
+      mock.setAdminRole("CEO");
+      mock.setReview("submitted", "awaiting_ai");
+    }
   });
 
   await t.test("password action updates the user and signs out", async () => {
