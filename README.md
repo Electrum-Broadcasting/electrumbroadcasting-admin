@@ -92,6 +92,24 @@ Admin UI
 Code
 SUPABASE_URL=<your-url>
 SUPABASE_SERVICE_ROLE_KEY=<your-service-role-key>
+CONTRIBUTOR_INVITE_CALLBACK_URL=https://<admin-host>/auth/callback
+
+Contributor invitations require this server-side URL to point to the admin app's
+`/auth/callback` route. Use HTTPS, except for `http://localhost` in development.
+Add the exact callback URL to the Supabase Auth redirect allow-list. The shared
+Invite user email template must use a separate branch for Contributor metadata:
+
+```html
+{{ if eq .Data.account_type "contributor" }}
+<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=invite">Accept invitation</a>
+{{ else }}
+```
+
+Keep the existing Admin invitation template content in the `else` branch and
+close it with `{{ end }}`. This preserves existing Admin invitation behavior.
+Deploy the environment variable and allow-list entry before enabling the
+Contributor template branch. Confirm SMTP delivery and the Supabase Site URL
+in the dashboard; the Site URL remains the fallback for other Auth flows.
 4. Running the Apps
 Public UI
 Code

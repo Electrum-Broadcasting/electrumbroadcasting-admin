@@ -8,6 +8,9 @@ export default async function ContributorLayout({ children }: { children: ReactN
   const supabase = createSupabaseServerActionClient();
   const { data, error: authError } = await supabase.auth.getUser();
 
+  if (!data.user && (!authError || authError.name === "AuthSessionMissingError")) {
+    redirect("/contributor/login");
+  }
   if (authError) throw new Error(`Could not verify sign-in: ${authError.message}`);
   if (!data.user) redirect("/contributor/login");
 

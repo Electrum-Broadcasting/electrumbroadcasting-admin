@@ -131,6 +131,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid contributor fields" }, { status: 400 });
     }
 
+    let invitationCallback: URL;
+    try {
+      invitationCallback = new URL(process.env.CONTRIBUTOR_INVITE_CALLBACK_URL ?? "");
+      if (
+        (invitationCallback.protocol !== "https:" &&
+          !(invitationCallback.protocol === "http:" && invitationCallback.hostname === "localhost")) ||
+        invitationCallback.pathname !== "/auth/callback" ||
+        invitationCallback.search || invitationCallback.hash ||
+        invitationCallback.username || invitationCallback.password
+      ) {
+        throw new Error("Invalid Contributor invitation callback URL");
+      }
+    } catch {
+      console.error("Contributor invitation callback URL is missing or invalid");
+      return NextResponse.json({ error: "Contributor invitations are not configured" }, { status: 503 });
+    }
+
     const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
     const escapedEmail = email.replace(/[\\%_]/g, "\\$&");
     const { data: existingContributors, error: contributorCheckError } = await supabase
@@ -200,6 +217,7 @@ export async function POST(request: Request) {
     const { data: invitation, error: invitationError } =
       await supabase.auth.admin.inviteUserByEmail(email, {
         data: { account_type: "contributor" },
+        redirectTo: invitationCallback.toString(),
       });
 
     if (invitationError || !invitation.user) {

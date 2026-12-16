@@ -11,6 +11,8 @@ const { once } = require("node:events");
 const root = path.resolve(__dirname, "..");
 const user = { id: "11111111-1111-4111-8111-111111111111", aud: "authenticated",
   role: "authenticated", email: "synthetic@example.test" };
+const contributor = { ...user, id: "22222222-2222-4222-8222-222222222222",
+  email: "contributor@example.test", user_metadata: { account_type: "contributor" } };
 const mutationError = "Cookies can only be modified in a Server Action or Route Handler";
 const routes = ["/", "/admin", "/seattle/places", "/seattle/places/create",
   "/seattle/places/example/edit", "/seattle/places/example", "/about"];
@@ -25,6 +27,8 @@ function session(access, refresh, expiresAt) {
 function mockSupabase() {
   const calls = [];
   let adminError = false;
+  let contributorDenied = false;
+  let contributorPassword = null;
   const server = http.createServer(async (req, res) => {
     let body = "";
     for await (const chunk of req) body += chunk;
@@ -34,8 +38,16 @@ function mockSupabase() {
     res.setHeader("Content-Type", "application/json");
     if (url.pathname === "/auth/v1/verify" ||
         (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "password")) {
-      res.end(JSON.stringify({ access_token: "synthetic-valid", refresh_token: "synthetic-refresh",
-        expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: "bearer", user }));
+      const params = JSON.parse(body);
+      const isContributor = params.token_hash === "synthetic-contributor" || params.email === contributor.email;
+      if (url.pathname === "/auth/v1/token" && isContributor && params.password !== contributorPassword) {
+        res.writeHead(400).end(JSON.stringify({ error_code: "invalid_credentials", msg: "Invalid login credentials" }));
+        return;
+      }
+      res.end(JSON.stringify({ access_token: isContributor ? "synthetic-contributor" : "synthetic-valid",
+        refresh_token: "synthetic-refresh", expires_in: 3600,
+        expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: "bearer",
+        user: isContributor ? contributor : user }));
     } else if (url.pathname === "/auth/v1/logout") {
       res.end("{}");
     } else if (url.pathname === "/auth/v1/token") {
@@ -52,8 +64,11 @@ function mockSupabase() {
       if (token === "synthetic-revoked") {
         res.writeHead(401).end(JSON.stringify({ code: 401, error_code: "session_not_found",
           msg: "Synthetic session was revoked" }));
-      } else if (["synthetic-valid", "synthetic-renewed"].includes(token)) {
-        res.end(JSON.stringify(user));
+      } else if (["synthetic-valid", "synthetic-renewed", "synthetic-contributor"].includes(token)) {
+        if (token === "synthetic-contributor" && req.method === "PUT") {
+          contributorPassword = JSON.parse(body).password;
+        }
+        res.end(JSON.stringify(token === "synthetic-contributor" ? contributor : user));
       } else {
         res.writeHead(401).end(JSON.stringify({ msg: "Synthetic token is not recognized" }));
       }
@@ -68,13 +83,20 @@ function mockSupabase() {
       }
       res.end(JSON.stringify([{ id: user.id, auth_uid: user.id, user_id: user.id, email: user.email,
         role: "CEO", status: "active", city_ids: [], primary_city_slug: null }]));
+    } else if (url.pathname === "/rest/v1/rpc/get_contributor_stories") {
+      if (contributorDenied) {
+        res.writeHead(403).end(JSON.stringify({ message: "active, verified Contributor required" }));
+      } else {
+        res.end("[]");
+      }
     } else if (["/rest/v1/civic_stories", "/rest/v1/admin_override_logs"].includes(url.pathname)) {
       res.end("[]");
     } else {
       res.writeHead(404).end(JSON.stringify({ message: `Unexpected mock path ${url.pathname}` }));
     }
   });
-  return { server, calls, setAdminError: (value) => { adminError = value; } };
+  return { server, calls, setAdminError: (value) => { adminError = value; },
+    setContributorDenied: (value) => { contributorDenied = value; } };
 }
 
 async function unusedPort() {
@@ -292,6 +314,70 @@ test("isolated real Next and synthetic Supabase reproduce the authentication bas
       body, redirect: "manual", signal: AbortSignal.timeout(60000),
     });
   }
+
+  await t.test("contributor invitation, password setup, login, and route protection", async () => {
+    const beforePublicLogin = mock.calls.length;
+    const publicLogin = await request("/contributor/login");
+    assert.equal(publicLogin.status, 200);
+    assert.match(await publicLogin.text(), /Contributor sign in/);
+    assert.ok(!mock.calls.slice(beforePublicLogin).some((call) => call.path === "/auth/v1/user"));
+    const protectedPage = await request("/contributor/stories");
+    assert.equal(protectedPage.status, 307);
+    assert.match(protectedPage.headers.get("location") || "", /\/contributor\/login$/);
+
+    const callback = await request("/auth/callback?token_hash=synthetic-contributor&type=invite");
+    assert.equal(callback.status, 307);
+    assert.equal(new URL(callback.headers.get("location")).pathname, "/set-password");
+    const invitationCookie = (callback.headers.get("set-cookie") || "").match(/sb-127-auth-token=[^;]+/)?.[0];
+    assert.ok(invitationCookie);
+    const beforePassword = mock.calls.length;
+    const password = await submitAction("/set-password", invitationCookie, {
+      password: "SyntheticPassword1!", confirm: "SyntheticPassword1!",
+    }, "Set Password");
+    assert.equal(password.status, 303);
+    assert.match(password.headers.get("location") || "", /\/contributor\/login$/);
+    assert.match(password.headers.get("set-cookie") || "", /sb-127-auth-token=;[^,]*max-age=0/i);
+    const passwordCalls = mock.calls.slice(beforePassword);
+    const updateIndex = passwordCalls.findIndex((call) => call.path === "/auth/v1/user" && call.method === "PUT");
+    const logoutIndex = passwordCalls.findIndex((call) => call.path === "/auth/v1/logout");
+    assert.ok(updateIndex >= 0 && logoutIndex > updateIndex);
+    const redirectedLogin = await request(new URL(password.headers.get("location"), base).pathname);
+    assert.equal(redirectedLogin.status, 200);
+    assert.match(await redirectedLogin.text(), /Contributor sign in/);
+
+    const beforeInvalidLogin = mock.calls.length;
+    const invalidLogin = await submitAction("/contributor/login", undefined, {
+      email: contributor.email, password: "WrongPassword1!",
+    }, "Sign in");
+    assert.equal(invalidLogin.status, 303);
+    assert.match(invalidLogin.headers.get("location") || "", /\/contributor\/login\?error=credentials$/);
+    assert.ok(!mock.calls.slice(beforeInvalidLogin).some((call) => call.path === "/rest/v1/rpc/get_contributor_stories"));
+
+    const login = await submitAction("/contributor/login", undefined, {
+      email: contributor.email, password: "SyntheticPassword1!",
+    }, "Sign in");
+    assert.equal(login.status, 303);
+    assert.match(login.headers.get("location") || "", /\/contributor\/stories$/);
+    const loginCookie = (login.headers.get("set-cookie") || "").match(/sb-127-auth-token=[^;]+/)?.[0];
+    assert.ok(loginCookie);
+    const stories = await request("/contributor/stories", loginCookie);
+    assert.equal(stories.status, 200);
+    assert.match(await stories.text(), /My Stories/);
+
+    mock.setContributorDenied(true);
+    try {
+      const denied = await request("/contributor/stories", loginCookie);
+      assert.equal(denied.status, 307);
+      assert.match(denied.headers.get("location") || "", /\/contributor\/login\?error=access$/);
+      const deniedLogin = await submitAction("/contributor/login", undefined, {
+        email: contributor.email, password: "SyntheticPassword1!",
+      }, "Sign in");
+      assert.equal(deniedLogin.status, 303);
+      assert.match(deniedLogin.headers.get("location") || "", /\/contributor\/login\?error=access$/);
+    } finally {
+      mock.setContributorDenied(false);
+    }
+  });
 
   await t.test("login and logout server actions write cookies and preserve redirects", async () => {
     const login = await submitAction("/login", undefined, {

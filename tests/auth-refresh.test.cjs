@@ -210,3 +210,95 @@ test("invitation callback retains success and invalid-link redirects", async () 
   const bad = await callback.GET(new NextRequest("http://localhost/auth/callback?type=invite"));
   assert.equal(new URL(bad.headers.get("location")).pathname, "/login");
 });
+
+test("contributor invitations require a trusted callback and pass it with contributor metadata", async () => {
+  const previous = process.env.CONTRIBUTOR_INVITE_CALLBACK_URL;
+  let createdClients = 0;
+  let invitation;
+  const row = { id: "profile", display_name: "Contributor", email: "contributor@example.test" };
+  const client = {
+    auth: { admin: {
+      async listUsers() { return { data: { users: [] }, error: null }; },
+      async inviteUserByEmail(...args) {
+        invitation = args;
+        return { data: { user: { id: "auth-user" } }, error: null };
+      },
+    } },
+    from() {
+      return {
+        select() { return this; }, ilike() { return this; },
+        async limit() { return { data: [], error: null }; },
+        insert() { return this; }, update() { return this; }, eq() { return this; }, is() { return this; },
+        async single() { return { data: row, error: null }; },
+        async maybeSingle() { return { data: row, error: null }; },
+      };
+    },
+    async rpc() { return { error: null }; },
+  };
+  const route = load("app/api/admin/contributors/route.ts", {
+    "next/server": { NextResponse },
+    "@/lib/admin/context": { getAdminContext: async () => ({ role: "CEO", user_id: "admin" }) },
+    "@/lib/supabase/env": env,
+    "@supabase/supabase-js": { createClient: () => { createdClients++; return client; } },
+  });
+  const request = () => new Request("https://untrusted.example/api/admin/contributors", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ display_name: "Contributor", email: row.email, city_id: null, avatar_url: null }),
+  });
+  const originalError = console.error;
+  try {
+    console.error = () => {};
+    for (const value of ["", "https://admin.example.test/", "https://admin.example.test/auth/callback?other=1", "http://admin.example.test/auth/callback"]) {
+      process.env.CONTRIBUTOR_INVITE_CALLBACK_URL = value;
+      assert.equal((await route.POST(request())).status, 503);
+      assert.equal(createdClients, 0);
+    }
+    process.env.CONTRIBUTOR_INVITE_CALLBACK_URL = "https://admin.example.test/auth/callback";
+    const response = await route.POST(request());
+    assert.equal(response.status, 201);
+    assert.deepEqual(invitation, [row.email, {
+      data: { account_type: "contributor" }, redirectTo: "https://admin.example.test/auth/callback",
+    }]);
+    assert.equal((await response.json()).invitation_sent, true);
+  } finally {
+    console.error = originalError;
+    if (previous === undefined) delete process.env.CONTRIBUTOR_INVITE_CALLBACK_URL;
+    else process.env.CONTRIBUTOR_INVITE_CALLBACK_URL = previous;
+  }
+});
+
+test("admin invitations retain their existing Supabase call", async () => {
+  let invitation;
+  let inserted;
+  const service = {
+    auth: { admin: {
+      async listUsers() { return { data: { users: [] }, error: null }; },
+      async inviteUserByEmail(...args) {
+        invitation = args;
+        return { data: { user: { id: "admin-auth-user" } }, error: null };
+      },
+    } },
+    from() {
+      return {
+        select() { return this; }, ilike() { return this; },
+        async limit() { return { data: [], error: null }; },
+        async insert(value) { inserted = value; return { error: null }; },
+      };
+    },
+  };
+  const route = load("app/api/admin/users/route.ts", {
+    "next/server": { NextResponse },
+    "@/lib/supabase/server": {},
+    "@/lib/supabase/env": env,
+    "@/lib/admin/context": { getAdminContext: async () => ({ role: "CEO", id: "admin" }) },
+    "@/lib/admin/guards": {},
+    "@supabase/supabase-js": { createClient: () => service },
+  });
+  const response = await route.POST(new Request("https://admin.example.test/api/admin/users", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "admin@example.test", role: "EDITOR" }),
+  }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(invitation, ["admin@example.test"]);
+  assert.equal(inserted.auth_uid, "admin-auth-user");
+});
