@@ -1,7 +1,5 @@
 "use client";
 
-import { createBrowserClient } from "@/lib/supabase/client";
-import { isAmbiguousStoryOutcome } from "@/lib/protection/storiesAdapter";
 
 type StoryProtectionCallbacks = {
   onSaveStart: () => void;
@@ -75,12 +73,7 @@ export async function saveStory({
   existingRelationships: any;
   protection?: StoryProtectionCallbacks;
 }) {
-  const supabase = createBrowserClient();
-
-  // Update story
-  const update = supabase
-    .from("civic_stories")
-    .update({
+  const payload = {
       title,
       slug,
       summary,
@@ -102,14 +95,21 @@ export async function saveStory({
       sponsor_name: sponsorName,
       sponsor_link: sponsorLink,
       sponsor_alt_text: sponsorAltText,
-
-    })
-    .eq("id", storyId);
+  };
 
   if (!protection) {
-    const { error } = await update;
-
-    if (error) {
+    try {
+      const response = await fetch(`/api/admin/stories/${encodeURIComponent(storyId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        alert(body?.error ?? "Failed to save story");
+        return;
+      }
+    } catch (error) {
       console.error(error);
       alert("Failed to save story");
       return;
@@ -120,10 +120,13 @@ export async function saveStory({
   }
 
   protection.onSaveStart();
-  const request = update.select("id").single();
-  let response: Awaited<typeof request>;
+  let response: Response;
   try {
-    response = await request;
+    response = await fetch(`/api/admin/stories/${encodeURIComponent(storyId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
   } catch (error) {
     protection.onSaveOutcome({ status: "unconfirmed", error });
     console.error("Story save outcome is unknown:", error);
@@ -131,13 +134,18 @@ export async function saveStory({
     return;
   }
 
-  const { data, error } = response;
-  if (error || !data) {
+  let responseBody: { result?: unknown; error?: unknown } | null = null;
+  try {
+    responseBody = await response.json();
+  } catch {
+    responseBody = null;
+  }
+  if (!response.ok || !responseBody?.result) {
     protection.onSaveOutcome({
-      status: !error || isAmbiguousStoryOutcome(error) ? "unconfirmed" : "failed",
-      error,
+      status: response.status >= 500 ? "unconfirmed" : "failed",
+      error: responseBody?.error,
     });
-    if (error) console.error("Story save failed:", error);
+    if (responseBody?.error) console.error("Story save failed:", responseBody.error);
     alert("Failed to save story");
     return;
   }

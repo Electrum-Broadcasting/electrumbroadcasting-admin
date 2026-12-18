@@ -15,7 +15,11 @@ export interface ResolvedAdminContext {
   primary_city_slug: string | null;
 }
 
-export type AdminContextFailure = "unauthenticated" | "no_admin" | "inactive";
+export type AdminContextFailure =
+  | "unauthenticated"
+  | "no_admin"
+  | "inactive"
+  | "identity_mismatch";
 
 export type AdminContextResult =
   | { ok: true; admin: ResolvedAdminContext }
@@ -41,6 +45,10 @@ export async function resolveAdminContext(): Promise<AdminContextResult> {
     .maybeSingle();
 
   if (rowError || !row) return { ok: false, reason: "no_admin" };
+  if (row.auth_uid !== user.id
+      || row.user_id !== user.id) {
+    return { ok: false, reason: "identity_mismatch" };
+  }
   if (row.status !== "active") return { ok: false, reason: "inactive" };
 
   return {
@@ -69,6 +77,9 @@ export async function getAdminContext(): Promise<ResolvedAdminContext> {
   if (!result.ok) {
     if (result.reason === "unauthenticated") {
       redirect("/login?error=Not authenticated");
+    }
+    if (result.reason === "identity_mismatch") {
+      redirect("/login?error=Identity mismatch");
     }
     redirect("/login?error=Access denied");
   }

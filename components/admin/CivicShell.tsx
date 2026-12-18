@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { logoutAction } from "@/app/admin/(auth)/actions";
 import { AdminNav } from "@/components/admin/AdminNav";
@@ -8,6 +9,7 @@ import { ROLE_DISPLAY } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
 import { loadShellIdentity, type ShellIdentity } from "@/lib/admin/shellIdentity";
 import type { NavigationSource } from "@/lib/protection/types";
+import { CityContextSelector } from "@/components/admin/CityContextSelector";
 
 const IDENTITY_TIMEOUT_MS = 10000;
 
@@ -25,6 +27,12 @@ export function CivicShell({
   onBeforeNavigate?: (href: string, source: NavigationSource) => boolean;
 }) {
   const [identity, setIdentity] = useState<ShellIdentity | null>(null);
+  const pathname = usePathname();
+  const citySlug = pathname.match(/^\/([^/]+)\//)?.[1];
+  const explicitCity =
+    citySlug && !["admin", "editor", "contributor", "api"].includes(citySlug)
+      ? { slug: citySlug }
+      : null;
 
   function handleNavigationCapture(event: React.MouseEvent<HTMLDivElement>) {
     if (
@@ -97,6 +105,11 @@ export function CivicShell({
                   {ROLE_DISPLAY[identity.role] ?? identity.role}
                 </p>
               </div>
+              <CityContextSelector
+                role={identity.role}
+                explicitCity={explicitCity}
+                onBeforeNavigate={onBeforeNavigate}
+              />
               <Link
                 href="/admin/update-password"
                 className="text-sm text-primary underline-offset-4 transition-colors hover:underline"

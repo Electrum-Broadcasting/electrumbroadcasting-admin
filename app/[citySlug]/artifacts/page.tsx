@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { createBrowserClient } from "@/lib/supabase/client";
+import { resolvePublicCity, type PublicCityResolution } from "@/lib/public/cityContext";
+import { CityResolutionState } from "@/components/public/CityResolutionState";
 
 const supabase = createBrowserClient();
 
@@ -10,21 +12,17 @@ export default function ArtifactListPage({ params }: { params: { citySlug: strin
 
   const [artifacts, setArtifacts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [cityResolution, setCityResolution] = useState<PublicCityResolution | null>(null);
 
   useEffect(() => {
     async function load() {
-      // 1. Lookup city_id
-      const { data: city } = await supabase
-        .from("cities")
-        .select("id")
-        .eq("slug", citySlug)
-        .single();
-
-      if (!city) {
-        console.error("City not found");
+      const resolution = await resolvePublicCity(supabase as never, { slug: citySlug });
+      setCityResolution(resolution);
+      if (resolution.outcome !== "RESOLVED") {
         setLoading(false);
         return;
       }
+      const city = resolution.city;
 
       // 2. Load artifacts for this city
       const { data } = await supabase
@@ -41,6 +39,9 @@ export default function ArtifactListPage({ params }: { params: { citySlug: strin
   }, [citySlug]);
 
   if (loading) return <div className="p-6">Loading…</div>;
+  if (cityResolution && cityResolution.outcome !== "RESOLVED") {
+    return <CityResolutionState resolution={cityResolution} />;
+  }
 
   return (
     <div className="p-6 space-y-6">

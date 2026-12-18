@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createSupabaseServerActionClient } from "@/lib/supabase/server";
+import { clearActiveCityCookie } from "@/lib/admin/cityCookie";
 
 export async function loginContributorAction(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim();
@@ -41,5 +42,6 @@ export async function logoutContributorAction() {
     throw new Error("Could not sign out. Please try again.");
   }
 
+  clearActiveCityCookie();
   redirect("/contributor/login");
 }

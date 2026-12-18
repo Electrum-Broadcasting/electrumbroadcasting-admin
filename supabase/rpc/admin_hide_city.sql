@@ -11,7 +11,7 @@ DECLARE
     v_admin_id uuid;
 BEGIN
     SELECT au.id INTO v_admin_id FROM public.admin_users AS au
-    WHERE au.user_id = auth.uid() AND au.status = 'active';
+    WHERE au.auth_uid = auth.uid() AND au.status = 'active';
     IF v_admin_id IS NULL THEN RAISE EXCEPTION 'Active admin account not found for the current user'; END IF;
 
     UPDATE public.cities SET status = 'draft', updated_by = auth.uid(), updated_at = now() WHERE id = city_id;

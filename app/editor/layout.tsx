@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { logoutAction } from "@/app/admin/(auth)/actions";
 import { getAdminContext } from "@/lib/admin/context";
+import { CityContextSelector } from "@/components/admin/CityContextSelector";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ export default async function EditorLayout({ children }: { children: ReactNode }
           <Link href="/editor" className="text-lg font-semibold">Electrum Editor</Link>
           <nav className="flex items-center gap-4 text-sm">
             <Link href="/editor" className="font-medium hover:underline">Review Queue</Link>
+            <CityContextSelector role="EDITOR" />
             <form action={logoutAction}><button type="submit">Sign out</button></form>
           </nav>
         </div>

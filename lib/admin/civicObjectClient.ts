@@ -84,14 +84,18 @@ export function readCivicActions(body: Record<string, unknown>): CivicActions {
 export async function saveCivicRelationships(
   supabase: SupabaseClient, type: CivicType, id: string, relationships: CivicRelationship[],
 ) {
-  const { error: deleteError } = await supabase.from("civic_relationships")
-    .delete().eq("from_type", type).eq("from_id", id);
-  if (deleteError) throw deleteError;
-  if (!relationships.length) return;
-  const { error } = await supabase.from("civic_relationships").insert(
-    relationships.map(({ to_type, to_id }) => ({ from_type: type, from_id: id, to_type, to_id })),
+  const body = await civicRequest(
+    `/api/admin/civic-objects/${encodeURIComponent(type)}/${encodeURIComponent(id)}/relationships`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targets: relationships.map(({ to_type, to_id }) => ({ type: to_type, id: to_id })),
+        idempotencyKey: crypto.randomUUID(),
+      }),
+    },
   );
-  if (error) throw error;
+  if (!isRecord(body.result)) throw new CivicRequestError("Relationship save outcome is unconfirmed. Verify before retrying.", true);
 }
 
 type LinkTable = "event_eras" | "moment_eras" | "moment_places" | "moment_neighborhoods";
@@ -99,13 +103,18 @@ export async function saveCivicLinks(
   supabase: SupabaseClient, table: LinkTable, sourceColumn: "event_id" | "moment_id",
   targetColumn: "era_id" | "place_id" | "neighborhood_id", id: string, targets: string[],
 ) {
-  const rows = targets.map((target) => ({
-    ...(table === "event_eras" ? {} : { id: crypto.randomUUID() }),
-    [sourceColumn]: id, [targetColumn]: target,
-  }));
-  const { error: deleteError } = await supabase.from(table).delete().eq(sourceColumn, id);
-  if (deleteError) throw deleteError;
-  if (!rows.length) return;
-  const { error } = await supabase.from(table).insert(rows);
-  if (error) throw error;
+  if (table !== "event_eras") {
+    throw new CivicRequestError("This legacy Moment link family must use the guarded Moment relationship RPC.");
+  }
+  await civicRequest(
+    `/api/admin/civic-objects/event/${encodeURIComponent(id)}/eras`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        eraIds: targets,
+        idempotencyKey: crypto.randomUUID(),
+      }),
+    },
+  );
 }

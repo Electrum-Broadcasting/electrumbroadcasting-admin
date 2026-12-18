@@ -99,6 +99,9 @@ test("existing city, platform and ingestion route guards preserve their role bou
     "next/navigation": { redirect: (destination) => { throw new Error(`redirect:${destination}`); } },
     "@/lib/admin/context": { getAdminContext: async () => admin },
     "@/components/admin/AdminShell": { AdminShell: ({ children }) => children },
+    "@/components/admin/protection/ThemeProtection": {
+      ThemeProtectionBoundary: ({ children }) => children,
+    },
     "@/components/admin/ingestion/IngestionOperations": { IngestionOperations: () => null },
   };
   const { default: CityLayout } = load("app/admin/city/[cityId]/layout.tsx", mocks);

@@ -106,9 +106,11 @@ test("shell renders only the page before identity loads and never during server 
   let loads = 0;
   const { CivicShell } = load("components/admin/CivicShell.tsx", {
     "next/link": ({ children }) => children,
+    "next/navigation": { usePathname: () => "/oakland/places" },
     "@/app/admin/(auth)/actions": { logoutAction: () => {} },
     "@/components/admin/AdminNav": { AdminNav: () => React.createElement("nav") },
     "@/components/admin/AdminShell": { ROLE_DISPLAY: {} },
+    "@/components/admin/CityContextSelector": { CityContextSelector: () => null },
     "@/components/ui/button": { Button: () => null },
     "@/lib/admin/shellIdentity": { loadShellIdentity: async () => { loads += 1; return null; } },
   });

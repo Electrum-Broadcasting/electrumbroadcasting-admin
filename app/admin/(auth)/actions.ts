@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } from "@/lib/supabase/env";
+import { clearActiveCityCookie } from "@/lib/admin/cityCookie";
 
 const INVALID_CREDENTIALS = "/login?error=Invalid credentials";
 
@@ -60,11 +61,15 @@ export async function loginAdminAction(formData: FormData) {
 
   const { data: admin, error: adminError } = await service
     .from("admin_users")
-    .select("status, role")
+    .select("status, role, auth_uid, user_id")
     .eq("auth_uid", authUser.id)
     .maybeSingle();
 
-  if (adminError || !admin || admin.status !== "active") {
+  if (adminError
+      || !admin
+      || admin.status !== "active"
+      || admin.auth_uid !== authUser.id
+      || admin.user_id !== authUser.id) {
     await supabaseSSR.auth.signOut();
     redirect(INVALID_CREDENTIALS);
   }
@@ -94,6 +99,7 @@ export async function logoutAction() {
   );
 
   await supabase.auth.signOut();
+  clearActiveCityCookie();
 
   redirect("/login");
 }

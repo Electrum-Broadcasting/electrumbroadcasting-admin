@@ -10,7 +10,6 @@ import {
   useStoryProtection,
 } from "@/components/admin/protection/StoriesProtection";
 import {
-  isAmbiguousStoryOutcome,
   storyDraftKey,
   storyRelationshipsKey,
   type StoryUploadDomain,
@@ -281,25 +280,24 @@ function CreateStoryForm({ params }: { params: { citySlug: string } }) {
     if (!storyId) {
       protection.adapter.begin("story-row");
       try {
-        const { data: newStory, error } = await supabase
-          .from("civic_stories")
-          .insert(rowData)
-          .select("id")
-          .single();
-
-        if (error || !newStory) {
-          if (error) console.error("Story create failed:", error);
+        const response = await fetch("/api/admin/stories", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ citySlug, ...rowData }),
+        });
+        const body = await response.json().catch(() => null);
+        if (!response.ok || !body?.result?.story_id) {
           protection.adapter.failDraft(
             "story-row",
-            !error || isAmbiguousStoryOutcome(error),
+            response.status >= 500,
           );
           setSaveError(
-            error?.message ?? "Story creation outcome is unknown. Do not retry until it is verified.",
+            body?.error ?? "Story creation outcome is unknown. Do not retry until it is verified.",
           );
           return;
         }
 
-        storyId = newStory.id;
+        storyId = body.result.story_id;
         setStoryCreatedId(storyId);
         protection.adapter.confirmDraft("story-row", submittedRow);
       } catch (error) {
@@ -313,21 +311,19 @@ function CreateStoryForm({ params }: { params: { citySlug: string } }) {
     } else {
       protection.adapter.begin("story-row");
       try {
-        const { data: updatedStory, error } = await supabase
-          .from("civic_stories")
-          .update(rowData)
-          .eq("id", storyId)
-          .select("id")
-          .single();
-
-        if (error || !updatedStory) {
-          if (error) console.error("Story update failed:", error);
+        const response = await fetch(`/api/admin/stories/${encodeURIComponent(storyId)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(rowData),
+        });
+        const body = await response.json().catch(() => null);
+        if (!response.ok || !body?.result) {
           protection.adapter.failDraft(
             "story-row",
-            !error || isAmbiguousStoryOutcome(error),
+            response.status >= 500,
           );
           setSaveError(
-            error?.message ?? "Story save outcome is unknown. Verify the Story before retrying.",
+            body?.error ?? "Story save outcome is unknown. Verify the Story before retrying.",
           );
           return;
         }

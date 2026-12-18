@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createBrowserClient } from "@/lib/supabase/client";
+import { resolvePublicCity, type PublicCityResolution } from "@/lib/public/cityContext";
+import { CityResolutionState } from "@/components/public/CityResolutionState";
 
 function formatMomentTime(ts: string | null): string {
   if (!ts) return "";
@@ -23,19 +25,17 @@ export default function MomentsListPage({ params }: { params: { citySlug: string
   
   const [loading, setLoading] = useState(true);
   const [moments, setMoments] = useState<any[]>([]);
+  const [cityResolution, setCityResolution] = useState<PublicCityResolution | null>(null);
 
   useEffect(() => {
     async function load() {
-      const { data: city } = await supabase
-        .from("cities")
-        .select("id")
-        .eq("slug", citySlug)
-        .single();
-
-      if (!city) {
+      const resolution = await resolvePublicCity(supabase as never, { slug: citySlug });
+      setCityResolution(resolution);
+      if (resolution.outcome !== "RESOLVED") {
         setLoading(false);
         return;
       }
+      const city = resolution.city;
 
       const { data: momentList } = await supabase
         .from("civic_moments")
@@ -51,6 +51,9 @@ export default function MomentsListPage({ params }: { params: { citySlug: string
   }, [citySlug]);
 
   if (loading) return <div className="p-6">Loading…</div>;
+  if (cityResolution && cityResolution.outcome !== "RESOLVED") {
+    return <CityResolutionState resolution={cityResolution} />;
+  }
 
   return (
     <div className="p-6 space-y-6">

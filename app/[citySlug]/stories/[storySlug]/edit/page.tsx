@@ -10,7 +10,6 @@ import {
   useStoryProtection,
 } from "@/components/admin/protection/StoriesProtection";
 import {
-  isAmbiguousStoryOutcome,
   storyDraftKey,
   storyRelationshipsKey,
   type StoryUploadDomain,
@@ -366,21 +365,19 @@ function EditStoryForm({
 
     protection.adapter.begin("story-row");
     try {
-      const { data: updatedStory, error } = await supabase
-        .from("civic_stories")
-        .update(rowData)
-        .eq("id", storyId)
-        .select("id")
-        .single();
-
-      if (error || !updatedStory) {
-        if (error) console.error("Story update failed:", error);
+      const response = await fetch(`/api/admin/stories/${encodeURIComponent(storyId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(rowData),
+      });
+      const body = await response.json().catch(() => null);
+      if (!response.ok || !body?.result) {
         protection.adapter.failDraft(
           "story-row",
-          !error || isAmbiguousStoryOutcome(error),
+          response.status >= 500,
         );
         setSaveError(
-          error?.message ?? "Story save outcome is unknown. Verify the Story before retrying.",
+          body?.error ?? "Story save outcome is unknown. Verify the Story before retrying.",
         );
         return;
       }
@@ -449,15 +446,15 @@ function EditStoryForm({
       return;
     }
     if (!navigate("cancel", { abandon: false })) return;
+    if (!storyId) return;
 
-    const { error } = await supabase
-      .from("civic_stories")
-      .delete()
-      .eq("id", storyId);
-
-    if (error) {
-      console.error(error);
-      alert("Error deleting story.");
+    const response = await fetch(`/api/admin/stories/${encodeURIComponent(storyId)}`, {
+      method: "DELETE",
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body?.result) {
+      console.error(body?.error ?? "Error deleting story.");
+      alert(body?.error ?? "Error deleting story.");
       return;
     }
 

@@ -14,7 +14,7 @@ BEGIN
     SELECT au.id
     INTO v_admin_id
     FROM public.admin_users AS au
-    WHERE au.user_id = auth.uid()
+    WHERE au.auth_uid = auth.uid()
       AND au.status = 'active';
 
     IF v_admin_id IS NULL THEN

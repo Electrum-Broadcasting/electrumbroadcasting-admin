@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { createBrowserClient } from "@/lib/supabase/client";
+import { resolvePublicCity, type PublicCityResolution } from "@/lib/public/cityContext";
+import { CityResolutionState } from "@/components/public/CityResolutionState";
 
 const supabase = createBrowserClient();
 
@@ -14,19 +16,17 @@ export default function EventDetailPage({
 
   const [event, setEvent] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [cityResolution, setCityResolution] = useState<PublicCityResolution | null>(null);
 
   useEffect(() => {
     async function load() {
-      const { data: city } = await supabase
-        .from("cities")
-        .select("id")
-        .eq("slug", citySlug)
-        .single();
-
-      if (!city) {
+      const resolution = await resolvePublicCity(supabase as never, { slug: citySlug });
+      setCityResolution(resolution);
+      if (resolution.outcome !== "RESOLVED") {
         setLoading(false);
         return;
       }
+      const city = resolution.city;
 
       const { data } = await supabase
         .from("civic_events")
@@ -43,6 +43,9 @@ export default function EventDetailPage({
   }, [citySlug, eventSlug]);
 
   if (loading) return <div className="p-6">Loading…</div>;
+  if (cityResolution && cityResolution.outcome !== "RESOLVED") {
+    return <CityResolutionState resolution={cityResolution} />;
+  }
   if (!event) return <div className="p-6">Event not found</div>;
 
   return (

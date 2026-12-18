@@ -91,17 +91,21 @@ export async function replaceStoryRelationships(
     };
   });
 
-  const { error: deleteError } = await supabase
-    .from("civic_relationships")
-    .delete()
-    .eq("from_type", "story")
-    .eq("from_id", storyId);
-  if (deleteError) throw deleteError;
-
-  if (rows.length === 0) return;
-
-  const { error: insertError } = await supabase
-    .from("civic_relationships")
-    .insert(rows);
-  if (insertError) throw insertError;
+  const targets = rows.map(({ to_type, to_id }) => ({ type: to_type, id: to_id }));
+  const response = await fetch(
+    `/api/admin/stories/${encodeURIComponent(storyId)}/relationships`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ targets }),
+    },
+  );
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error ?? "Story relationship update failed");
+  }
+  const body = await response.json();
+  if (!body.result) {
+    throw new Error("Story relationship update outcome is unconfirmed");
+  }
 }

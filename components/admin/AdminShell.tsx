@@ -7,6 +7,7 @@ import {
   AdminShellTitleDisplay,
   AdminShellTitleProvider,
 } from "@/components/admin/AdminShellTitle";
+import { CityContextSelector } from "@/components/admin/CityContextSelector";
 
 interface AdminShellProps {
   email: string | null;
@@ -56,6 +57,16 @@ export function AdminShell({
                   {role === "CEO" ? "All Cities" : cityName ?? "No city assigned"}
                 </p>
               </div>
+              <CityContextSelector
+                role={role}
+                explicitCity={
+                  cityId
+                    ? { id: cityId }
+                    : citySlug
+                      ? { slug: citySlug }
+                      : null
+                }
+              />
               <Link
                 href="/admin/update-password"
                 className="text-sm text-primary underline-offset-4 transition-colors hover:underline"

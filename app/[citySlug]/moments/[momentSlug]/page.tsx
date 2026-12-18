@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createBrowserClient } from "@/lib/supabase/client";
+import { resolvePublicCity, type PublicCityResolution } from "@/lib/public/cityContext";
+import { CityResolutionState } from "@/components/public/CityResolutionState";
 
 export default function MomentDetailPage({
   params,
@@ -15,20 +17,17 @@ export default function MomentDetailPage({
 
   const [moment, setMoment] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [cityResolution, setCityResolution] = useState<PublicCityResolution | null>(null);
 
   useEffect(() => {
     async function load() {
-      // Load city
-      const { data: city } = await supabase
-        .from("cities")
-        .select("id")
-        .eq("slug", citySlug)
-        .single();
-
-      if (!city) {
+      const resolution = await resolvePublicCity(supabase as never, { slug: citySlug });
+      setCityResolution(resolution);
+      if (resolution.outcome !== "RESOLVED") {
         setLoading(false);
         return;
       }
+      const city = resolution.city;
 
       // Load moment
       const { data: momentData } = await supabase
@@ -46,6 +45,9 @@ export default function MomentDetailPage({
   }, [citySlug, momentSlug]);
 
   if (loading) return <div className="p-6">Loading…</div>;
+  if (cityResolution && cityResolution.outcome !== "RESOLVED") {
+    return <CityResolutionState resolution={cityResolution} />;
+  }
   if (!moment) return <div className="p-6">Moment not found.</div>;
 
   return (

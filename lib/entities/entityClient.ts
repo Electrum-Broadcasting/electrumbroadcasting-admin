@@ -85,13 +85,18 @@ export async function saveEntityRelationships(
   entityId: string,
   relationships: EntityRelationship[],
 ) {
-  const { error: deleteError } = await supabase.from("civic_relationships")
-    .delete().eq("from_type", "entity").eq("from_id", entityId);
-  if (deleteError) throw deleteError;
-  if (relationships.length === 0) return;
-  const rows = relationships.map(({ to_type, to_id }) => ({
-    from_type: "entity", from_id: entityId, to_type, to_id,
-  }));
-  const { error } = await supabase.from("civic_relationships").insert(rows);
-  if (error) throw error;
+  const body = await entityRequest(
+    `/api/admin/civic-objects/entity/${encodeURIComponent(entityId)}/relationships`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        targets: relationships.map(({ to_type, to_id }) => ({ type: to_type, id: to_id })),
+        idempotencyKey: crypto.randomUUID(),
+      }),
+    },
+  );
+  if (!body.result || typeof body.result !== "object") {
+    throw new EntityRequestError("Relationship save outcome is unconfirmed. Verify before retrying.", true);
+  }
 }
