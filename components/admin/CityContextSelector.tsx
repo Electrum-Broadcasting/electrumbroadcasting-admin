@@ -34,21 +34,28 @@ export function CityContextSelector({
   role,
   explicitCity,
   onBeforeNavigate,
+  onResolvedCityChange,
 }: {
   role: AdminRole;
   explicitCity?: { id?: string; slug?: string } | null;
   onBeforeNavigate?: (href: string, source: NavigationSource) => boolean;
+  onResolvedCityChange?: (city: CityChoice | null) => void;
 }) {
   const router = useRouter();
   const [context, setContext] = useState<CityContextResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const explicitCityId = explicitCity?.id;
+  const explicitCitySlug = explicitCity?.slug;
 
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams();
-    if (explicitCity?.id) params.set("cityId", explicitCity.id);
-    if (explicitCity?.slug) params.set("citySlug", explicitCity.slug);
+    setContext(null);
+    setError(null);
+    onResolvedCityChange?.(null);
+    if (explicitCityId) params.set("cityId", explicitCityId);
+    if (explicitCitySlug) params.set("citySlug", explicitCitySlug);
 
     fetch(`/api/admin/city-context${params.size ? `?${params}` : ""}`, {
       cache: "no-store",
@@ -57,13 +64,26 @@ export function CityContextSelector({
       .then(async (response) => {
         const body = await response.json();
         if (!response.ok) throw new Error(body.error ?? "Unable to load City Context");
+      if (controller.signal.aborted) return;
         setContext(body as CityContextResponse);
         const loaded = body as CityContextResponse;
-        if (explicitCity && loaded.outcome === "RESOLVED"
+        onResolvedCityChange?.(
+          loaded.outcome === "RESOLVED" && loaded.current.kind === "city"
+            ? loaded.current.city
+            : null,
+        );
+        if ((explicitCityId || explicitCitySlug) && loaded.outcome === "RESOLVED"
             && loaded.current.kind === "city") {
-          if (!explicitCity.id
-              || explicitCity.id === loaded.current.city.id) {
-            void setActiveCityPreference({ id: loaded.current.city.id });
+          if (!explicitCityId || explicitCityId === loaded.current.city.id) {
+            void setActiveCityPreference({ id: loaded.current.city.id })
+              .then((result) => {
+                if (!result.ok && !controller.signal.aborted) {
+                  setError("Unable to save City Context.");
+                }
+              })
+              .catch(() => {
+                if (!controller.signal.aborted) setError("Unable to save City Context.");
+              });
           }
         }
       })
@@ -74,10 +94,22 @@ export function CityContextSelector({
       });
 
     return () => controller.abort();
-  }, [explicitCity?.id, explicitCity?.slug]);
+  }, [explicitCityId, explicitCitySlug, onResolvedCityChange]);
 
   async function selectValue(value: string) {
     if (busy) return;
+    const destination = value === "GLOBAL"
+      ? role === "CEO" ? "/admin/CEO" : role === "PLATFORM_ADMIN" ? "/admin/dashboard" : null
+      : context?.cities.some((city) => city.id === value)
+        ? role === "EDITOR" ? "/editor" : `/admin/city/${value}/pages`
+        : null;
+    if (!destination) {
+      setError("That city selection is not available.");
+      return;
+    }
+    if (onBeforeNavigate && !onBeforeNavigate(destination, "shell-link")) {
+      return;
+    }
     setBusy(true);
     setError(null);
 
@@ -91,22 +123,10 @@ export function CityContextSelector({
         return;
       }
 
-      let destination: string | null = null;
-      if (result.result.outcome === "GLOBAL") {
-        destination = role === "CEO" ? "/admin/CEO" : "/admin/dashboard";
-      } else if (result.result.outcome === "RESOLVED") {
-        if (role === "EDITOR") {
-          destination = "/editor";
-        } else if (role === "CITY_ADMIN" || role === "CEO" || role === "PLATFORM_ADMIN") {
-          destination = `/admin/city/${result.result.city.id}/pages`;
-        }
-      }
-
-      if (!destination) {
-        setError("No destination is available for this City Context.");
-        return;
-      }
-      if (onBeforeNavigate && !onBeforeNavigate(destination, "shell-link")) {
+      if ((value === "GLOBAL" && result.result.outcome !== "GLOBAL")
+          || (value !== "GLOBAL" && (result.result.outcome !== "RESOLVED"
+              || result.result.city.id !== value))) {
+        setError("Unable to confirm the selected City Context.");
         return;
       }
       router.push(destination);

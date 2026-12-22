@@ -120,17 +120,13 @@ export async function resolveAdministrativeCityContext(
   actor: CityContextActor,
   explicitCity?: CityCandidate | null,
 ): Promise<CityContextResolution> {
-  const raw = cookies().get(ACTIVE_CITY_COOKIE)?.value;
-  const preference = raw
-    ? decodeCityPreference(raw, authUid)
-    : null;
+  if (!explicitCity?.id?.trim() && !explicitCity?.slug?.trim()) {
+    return readActiveCityPreference(authUid, actor);
+  }
 
   return resolveCityContext({
     actor,
     explicitCity,
-    preferenceCity: preference?.kind === "city"
-      ? { id: preference.cityId }
-      : null,
     lookupCity: createCityLookup(createCityLookupClient()),
   });
 }

@@ -93,6 +93,8 @@ Code
 SUPABASE_URL=<your-url>
 SUPABASE_SERVICE_ROLE_KEY=<your-service-role-key>
 CONTRIBUTOR_INVITE_CALLBACK_URL=https://<admin-host>/auth/callback
+# Keep unset unless Contributor deletion is separately authorized.
+CONTRIBUTOR_DELETE_ENABLED=false
 
 Contributor invitations require this server-side URL to point to the admin app's
 `/auth/callback` route. Use HTTPS, except for `http://localhost` in development.
@@ -110,6 +112,11 @@ close it with `{{ end }}`. This preserves existing Admin invitation behavior.
 Deploy the environment variable and allow-list entry before enabling the
 Contributor template branch. Confirm SMTP delivery and the Supabase Site URL
 in the dashboard; the Site URL remains the fallback for other Auth flows.
+
+The admin Contributor DELETE API returns `503` unless the server-only
+`CONTRIBUTOR_DELETE_ENABLED` setting is exactly `true`. Keep it unset or false
+for Nav/Auth-only releases. This guard protects only that application route; it
+does not block direct service-role/database callers or older deployments.
 4. Running the Apps
 Public UI
 Code

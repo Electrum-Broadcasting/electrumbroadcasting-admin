@@ -1,7 +1,6 @@
 import type { AdminRole } from "@/lib/admin/types";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { logoutAction } from "@/app/admin/(auth)/actions";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
   AdminShellTitleDisplay,
@@ -16,6 +15,8 @@ interface AdminShellProps {
   cityName?: string;
   cityId?: string;
   citySlug?: string;
+  activeCityId?: string;
+  cityContextError?: boolean;
   children: React.ReactNode;
 }
 
@@ -33,6 +34,8 @@ export function AdminShell({
   cityName,
   cityId,
   citySlug,
+  activeCityId,
+  cityContextError,
   children,
 }: AdminShellProps) {
   const displayRole = ROLE_DISPLAY[role] ?? role;
@@ -53,10 +56,15 @@ export function AdminShell({
               <div>
                 <p className="font-medium">{email ?? "Unknown"}</p>
                 <p className="text-muted-foreground">
-                  {displayRole} <span aria-hidden="true">·</span>{" "}
-                  {role === "CEO" ? "All Cities" : cityName ?? "No city assigned"}
+                  {displayRole}
+                  {cityName ? <> <span aria-hidden="true">·</span> Active city: {cityName}</> : null}
                 </p>
               </div>
+              {cityContextError ? (
+                <span role="alert" className="text-xs text-destructive">
+                  Unable to resolve City Context.
+                </span>
+              ) : null}
               <CityContextSelector
                 role={role}
                 explicitCity={
@@ -67,12 +75,6 @@ export function AdminShell({
                       : null
                 }
               />
-              <Link
-                href="/admin/update-password"
-                className="text-sm text-primary underline-offset-4 transition-colors hover:underline"
-              >
-                Change password
-              </Link>
               <form action={logoutAction} data-protection-navigation="logout">
                 <Button type="submit" variant="outline" size="sm">
                   Log out
@@ -84,7 +86,7 @@ export function AdminShell({
 
         <div className="mx-auto flex max-w-screen-2xl flex-col gap-5 px-4 py-5 sm:px-6 lg:flex-row lg:gap-6 lg:py-6">
           <aside className="shrink-0 rounded-lg border border-border bg-card p-2 shadow-sm lg:sticky lg:top-6 lg:h-fit lg:w-56">
-            <AdminNav role={role} cityId={cityId} />
+            <AdminNav role={role} cityId={cityId ?? activeCityId} />
           </aside>
           <main className="min-w-0 flex-1">{children}</main>
         </div>

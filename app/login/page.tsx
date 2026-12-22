@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { AuthCard } from "@/components/admin/AuthCard";
 import { PasswordField } from "@/components/admin/auth/PasswordField";
@@ -18,8 +17,6 @@ export default function Page({
     <AuthCard
       title="Admin Login"
       description="Sign in with your Supabase account to access administration modules."
-      footerLinkHref="/create-account"
-      footerLinkLabel="Create Account"
     >
       <form action={loginAdminAction} className="space-y-4">
         <input type="hidden" name="next" value={searchParams?.next ?? "/admin"} />
@@ -64,11 +61,9 @@ export default function Page({
         </button>
       </form>
 
-      <div className="mt-4 text-sm text-slate-600">
-        <Link href="/reset-password" className="font-medium hover:underline">
-          Forgot password?
-        </Link>
-      </div>
+      <p className="mt-4 text-sm text-slate-600">
+        Need help signing in? Contact a Platform Administrator.
+      </p>
     </AuthCard>
   );
 }

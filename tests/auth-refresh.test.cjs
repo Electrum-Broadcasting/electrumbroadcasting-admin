@@ -27,7 +27,9 @@ function load(file, mocks) {
   return mod.exports;
 }
 
-function middlewareFixture({ user = { id: "synthetic-user" }, admin = { role: "CEO", status: "active" },
+function middlewareFixture({ user = { id: "synthetic-user" }, admin = {
+  role: "CEO", status: "active", auth_uid: "synthetic-user", user_id: "synthetic-user",
+},
   adminError = null, refresh = true, refreshError = null } = {}) {
   const observed = [];
   const middleware = load("middleware.ts", {
@@ -58,12 +60,12 @@ function middlewareFixture({ user = { id: "synthetic-user" }, admin = { role: "C
   return { ...middleware, req, observed };
 }
 
-test("middleware matcher covers admin paths but not public, city, callback or API paths", () => {
+test("middleware matcher covers admin, editor and city content paths but not unrelated public paths", () => {
   const { config } = middlewareFixture();
   const matchers = getMiddlewareMatchers(config.matcher, {});
   const matches = (url) => matchers.some(({ regexp }) => new RegExp(regexp).test(url));
-  for (const url of ["/admin", "/admin/CEO", "/admin/cities/example/safety"]) assert.ok(matches(url), url);
-  for (const url of ["/", "/login", "/seattle/places", "/cities/seattle", "/about", "/auth/callback", "/api/public/content"]) {
+  for (const url of ["/admin", "/admin/CEO", "/admin/cities/example/safety", "/editor", "/seattle/places", "/seattle/stories"]) assert.ok(matches(url), url);
+  for (const url of ["/", "/login", "/cities/seattle", "/about", "/auth/callback", "/api/public/content"]) {
     assert.equal(matches(url), false, url);
   }
 });
@@ -88,7 +90,8 @@ test("baseline: middleware continues after getSession returns a refresh error", 
 test("baseline: safety redirects and errors discard cookies written to the original response", async () => {
   for (const [options, expected] of [
     [{ user: null }, 307],
-    [{ admin: { role: "EDITOR", status: "active" } }, 403],
+    [{ admin: { role: "EDITOR", status: "active", auth_uid: "synthetic-user", user_id: "synthetic-user" } }, 403],
+    [{ admin: { role: "CEO", status: "active", auth_uid: "synthetic-user", user_id: "different-user" } }, 403],
     [{ adminError: { message: "synthetic database error" } }, 500],
   ]) {
     const f = middlewareFixture(options);
@@ -111,7 +114,7 @@ test("admin context verifies identity and rejects inactive administrators", asyn
     } }) },
     "@supabase/supabase-js": { createClient: () => ({ from: () => ({
       select() { return this; }, eq() { return this; },
-      async maybeSingle() { return { data: { id: "admin", auth_uid: "synthetic-user",
+      async maybeSingle() { return { data: { id: "admin", auth_uid: "synthetic-user", user_id: "synthetic-user",
         role: "CEO", status: active ? "active" : "inactive", city_ids: [] }, error: null }; },
     }) }) },
   });
@@ -164,8 +167,10 @@ test("login and logout use writable cookies and retain their redirects", async (
   process.env.NEXT_PUBLIC_SUPABASE_URL = env.SUPABASE_URL;
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = env.SUPABASE_ANON_KEY;
   const writes = [];
+  let clearedCityCookie = 0;
   const actions = load("app/admin/(auth)/actions.ts", {
     "@/lib/supabase/env": env,
+    "@/lib/admin/cityCookie": { clearActiveCityCookie: () => { clearedCityCookie++; } },
     "next/headers": { cookies: () => ({ get: () => undefined, set: (...args) => writes.push(args) }) },
     "next/navigation": { redirect: (url) => { throw new Error(`redirect:${url}`); } },
     "@supabase/ssr": { createServerClient: (_url, _key, { cookies }) => ({ auth: {
@@ -177,7 +182,9 @@ test("login and logout use writable cookies and retain their redirects", async (
     } }) },
     "@supabase/supabase-js": { createClient: () => ({ from: () => ({
       select() { return this; }, eq() { return this; },
-      async maybeSingle() { return { data: { status: "active" }, error: null }; },
+      async maybeSingle() { return { data: {
+        status: "active", role: "CEO", auth_uid: "synthetic-user", user_id: "synthetic-user",
+      }, error: null }; },
     }) }) },
   });
   try {
@@ -188,6 +195,7 @@ test("login and logout use writable cookies and retain their redirects", async (
     await assert.rejects(actions.loginAdminAction(form), /redirect:\/admin\/CEO/);
     await assert.rejects(actions.logoutAction(), /redirect:\/login/);
     assert.deepEqual(writes.map(([name, value]) => [name, value]), [["session", "signed-in"], ["session", ""]]);
+    assert.equal(clearedCityCookie, 1);
   } finally {
     if (previous.url === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
     else process.env.NEXT_PUBLIC_SUPABASE_URL = previous.url;

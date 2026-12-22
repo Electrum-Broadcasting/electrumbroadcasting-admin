@@ -181,7 +181,9 @@ test("preference is behind URL and cannot expand authorization", async () => {
     preferenceCity: { slug: "seattle" },
     lookupCity: lookupCity(),
   });
-  assert.equal(unauthorizedPreference.outcome, "UNASSIGNED");
+  assert.equal(unauthorizedPreference.outcome, "RESOLVED");
+  assert.equal(unauthorizedPreference.city.id, cities.get("oakland").id);
+  assert.equal(unauthorizedPreference.source, "ASSIGNED");
 });
 
 test("explicit URL overrides preference and primary", async () => {
@@ -217,7 +219,9 @@ test("valid primary city is a default but never authorizes a different city", as
     actor: admin("CITY_ADMIN", ["11111111-1111-4111-8111-111111111111"], "seattle"),
     lookupCity: lookupCity(),
   });
-  assert.equal(invalidPrimary.outcome, "UNASSIGNED");
+  assert.equal(invalidPrimary.outcome, "RESOLVED");
+  assert.equal(invalidPrimary.city.id, cities.get("oakland").id);
+  assert.equal(invalidPrimary.source, "ASSIGNED");
 });
 
 test("CEO and PLATFORM_ADMIN can resolve Global", async () => {
@@ -274,10 +278,39 @@ test("city reassignment invalidates a stale preference", async () => {
   assert.equal(stale.source, "PRIMARY");
 });
 
-test("does not use an Oakland fallback", async () => {
+test("fallback uses the first existing assigned city in assignment order", async () => {
   const result = await resolveCityContext({
-    actor: admin("CITY_ADMIN", ["22222222-2222-4222-8222-222222222222"], null),
+    actor: admin("CITY_ADMIN", [
+      "33333333-3333-4333-8333-333333333333",
+      cities.get("seattle").id,
+      cities.get("oakland").id,
+    ], null),
     lookupCity: lookupCity(),
   });
-  assert.equal(result.outcome, "UNASSIGNED");
+  assert.equal(result.outcome, "RESOLVED");
+  assert.equal(result.city.id, cities.get("seattle").id);
+  assert.equal(result.source, "ASSIGNED");
+});
+
+test("fallback preserves valid preference and primary before assignment order", async () => {
+  const actor = admin("CITY_ADMIN", [cities.get("oakland").id, cities.get("seattle").id], "seattle");
+  const primary = await resolveCityContext({ actor, lookupCity: lookupCity() });
+  assert.equal(primary.city.id, cities.get("seattle").id);
+  assert.equal(primary.source, "PRIMARY");
+  const preference = await resolveCityContext({
+    actor, preferenceCity: { slug: "oakland" }, lookupCity: lookupCity(),
+  });
+  assert.equal(preference.city.id, cities.get("oakland").id);
+  assert.equal(preference.source, "PREFERENCE");
+});
+
+test("fallback does not fabricate a city or hide lookup failures", async () => {
+  const actor = admin("CITY_ADMIN", ["33333333-3333-4333-8333-333333333333"], null);
+  const missing = await resolveCityContext({ actor, lookupCity: lookupCity() });
+  assert.equal(missing.outcome, "UNASSIGNED");
+  const failed = await resolveCityContext({
+    actor, lookupCity: async () => ({ city: null, error: new Error("database unavailable") }),
+  });
+  assert.equal(failed.outcome, "LOOKUP_FAILED");
+  assert.equal(failed.source, "ASSIGNED");
 });

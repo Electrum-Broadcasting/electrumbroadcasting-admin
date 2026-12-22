@@ -204,6 +204,16 @@ export async function resolveCityContext(
       return { outcome: "GLOBAL", city: null, source: "GLOBAL" };
     }
 
+    if (input.actor.role === "CITY_ADMIN") {
+      for (const cityId of input.actor.city_ids) {
+        const assigned = await resolveAdminCity(input, "ASSIGNED", { id: cityId });
+        if (assigned.outcome === "RESOLVED" || assigned.outcome === "LOOKUP_FAILED") {
+          return assigned;
+        }
+      }
+      return { outcome: "UNASSIGNED", city: null, source: "ASSIGNED" };
+    }
+
     return { outcome: "UNASSIGNED", city: null, source: "PRIMARY" };
   }
 

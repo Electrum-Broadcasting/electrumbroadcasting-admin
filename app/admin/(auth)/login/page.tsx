@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { AuthCard } from "@/components/admin/AuthCard";
 import { loginAdminAction } from "@/app/admin/(auth)/actions";
 
@@ -58,11 +57,9 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
         </button>
       </form>
 
-      <div className="mt-4 text-sm text-slate-600">
-        <Link href="/admin/(auth)/forgot-password" className="font-medium hover:underline">
-          Forgot password?
-        </Link>
-      </div>
+      <p className="mt-4 text-sm text-slate-600">
+        Need help signing in? Contact a Platform Administrator.
+      </p>
     </AuthCard>
   );
 }

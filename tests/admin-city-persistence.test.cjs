@@ -7,7 +7,7 @@ const ts = require("typescript");
 
 const root = path.resolve(__dirname, "..");
 
-function loadCityCookie() {
+function loadCityCookie({ raw, cities = [] } = {}) {
   const filename = path.join(root, "lib/admin/cityCookie.ts");
   const source = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
     compilerOptions: {
@@ -19,8 +19,19 @@ function loadCityCookie() {
   mod.filename = filename;
   mod.paths = Module._nodeModulePaths(path.dirname(filename));
   mod.require = (id) => {
-    if (id === "next/headers") return { cookies: () => ({ get: () => undefined, set: () => {} }) };
-    if (id === "@supabase/supabase-js") return { createClient: () => ({}) };
+    if (id === "next/headers") return { cookies: () => ({ get: () => raw ? { value: raw } : undefined, set: () => {} }) };
+    if (id === "@supabase/supabase-js") return { createClient: () => ({
+      from: () => ({
+        select: () => {
+          let column;
+          let value;
+          return {
+            eq(key, selected) { column = key; value = selected; return this; },
+            async maybeSingle() { return { data: cities.find((city) => city[column] === value) ?? null, error: null }; },
+          };
+        },
+      }),
+    }) };
     if (id === "@/lib/supabase/env") {
       return { SUPABASE_URL: "https://example.test", SUPABASE_SERVICE_ROLE_KEY: "test" };
     }
@@ -90,7 +101,30 @@ test("cookie options are HttpOnly, Lax, and root-scoped", () => {
   assert.equal(options.maxAge, 60 * 60 * 24 * 30);
 });
 
-test("CITY_ADMIN landing uses primary city and rejects city_ids first fallback", () => {
+test("Global preference is preserved for platform roles but never overrides an explicit or assigned city", async () => {
+  const authUid = "11111111-1111-4111-8111-111111111111";
+  const city = { id: "22222222-2222-4222-8222-222222222222", slug: "oakland", name: "Oakland" };
+  const raw = JSON.stringify({ version: 1, auth_uid: authUid, global: true });
+  const { resolveAdministrativeCityContext } = loadCityCookie({ raw, cities: [city] });
+  for (const role of ["CEO", "PLATFORM_ADMIN"]) {
+    const actor = { role, city_ids: [], primary_city_slug: city.slug };
+    assert.equal((await resolveAdministrativeCityContext(authUid, actor)).outcome, "GLOBAL");
+    const explicit = await resolveAdministrativeCityContext(authUid, actor, { slug: city.slug });
+    assert.equal(explicit.outcome, "RESOLVED");
+    assert.equal(explicit.city.id, city.id);
+    assert.equal((await resolveAdministrativeCityContext(authUid, actor, { slug: "missing" })).outcome, "NOT_FOUND");
+  }
+  const cityAdmin = { role: "CITY_ADMIN", city_ids: [city.id], primary_city_slug: null };
+  const assigned = await resolveAdministrativeCityContext(authUid, cityAdmin);
+  assert.equal(assigned.outcome, "RESOLVED");
+  assert.equal(assigned.city.id, city.id);
+  const forbidden = await resolveAdministrativeCityContext(authUid, {
+    ...cityAdmin, city_ids: [],
+  }, { id: city.id });
+  assert.equal(forbidden.outcome, "FORBIDDEN");
+});
+
+test("CITY_ADMIN landing delegates city selection to the resolver", () => {
   const source = fs.readFileSync(path.join(root, "app/admin/page.tsx"), "utf8");
   assert.match(source, /resolveAdministrativeCityContext/);
   assert.match(source, /primary_city_slug/);

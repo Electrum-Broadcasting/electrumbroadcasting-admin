@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import Link from "next/link";
 import { logoutAction } from "@/app/admin/(auth)/actions";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { ROLE_DISPLAY } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
 import { loadShellIdentity, type ShellIdentity } from "@/lib/admin/shellIdentity";
 import type { NavigationSource } from "@/lib/protection/types";
-import { CityContextSelector } from "@/components/admin/CityContextSelector";
+import { CityContextSelector, type CityChoice } from "@/components/admin/CityContextSelector";
 
 const IDENTITY_TIMEOUT_MS = 10000;
 
@@ -27,12 +26,17 @@ export function CivicShell({
   onBeforeNavigate?: (href: string, source: NavigationSource) => boolean;
 }) {
   const [identity, setIdentity] = useState<ShellIdentity | null>(null);
+  const [activeCity, setActiveCity] = useState<{ slug: string | null; id: string } | null>(null);
   const pathname = usePathname();
   const citySlug = pathname.match(/^\/([^/]+)\//)?.[1];
   const explicitCity =
     citySlug && !["admin", "editor", "contributor", "api"].includes(citySlug)
       ? { slug: citySlug }
       : null;
+  const resolvedSlug = explicitCity?.slug ?? null;
+  const handleResolvedCity = useCallback((city: CityChoice | null) => {
+    setActiveCity(city ? { slug: resolvedSlug, id: city.id } : null);
+  }, [resolvedSlug]);
 
   function handleNavigationCapture(event: React.MouseEvent<HTMLDivElement>) {
     if (
@@ -109,13 +113,8 @@ export function CivicShell({
                 role={identity.role}
                 explicitCity={explicitCity}
                 onBeforeNavigate={onBeforeNavigate}
+                onResolvedCityChange={handleResolvedCity}
               />
-              <Link
-                href="/admin/update-password"
-                className="text-sm text-primary underline-offset-4 transition-colors hover:underline"
-              >
-                Change password
-              </Link>
               <form
                 action={logoutAction}
                 onSubmit={(event) => {
@@ -144,7 +143,10 @@ export function CivicShell({
       >
         {identity ? (
           <aside className="shrink-0 rounded-lg border border-border bg-card p-2 shadow-sm lg:sticky lg:top-6 lg:h-fit lg:w-56">
-            <AdminNav role={identity.role} />
+            <AdminNav
+              role={identity.role}
+              cityId={activeCity?.slug === resolvedSlug ? activeCity.id : undefined}
+            />
           </aside>
         ) : null}
         <div className={shelled ? "min-w-0 flex-1" : undefined}>{children}</div>

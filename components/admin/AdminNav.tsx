@@ -34,16 +34,18 @@ const platformAdminLinks = [
   ...Object.values(adminTables).filter((table) => table.key !== "admin_users").map((table) => ({
     href: table.route,
     label: table.label
-  }))
+  })),
+  { href: "/admin/platform/system-logs", label: "System Logs" },
+  { href: "/admin/platform/settings", label: "Settings" }
 ];
 
-function getLinks(role: AdminRole, pathname: string, cityId?: string) {
+function getLinks(role: AdminRole, cityId?: string) {
   switch (role) {
     case "CEO":
       return ceoLinks;
 
     case "CITY_ADMIN":
-      return cityId && (pathname === `/admin/city/${cityId}/pages` || pathname.startsWith(`/admin/city/${cityId}/pages/`))
+      return cityId
         ? cityAdminLinks(cityId)
         : [{ href: "/admin/ingestion", label: "Ingestion" }];
 
@@ -60,7 +62,7 @@ function getLinks(role: AdminRole, pathname: string, cityId?: string) {
 
 export function AdminNav({ role, cityId }: AdminNavProps) {
   const pathname = usePathname();
-  const links = getLinks(role, pathname, cityId);
+  const links = getLinks(role, cityId);
   const activeHref = links
     .filter((link) => pathname === link.href || pathname.startsWith(`${link.href}/`))
     .sort((first, second) => second.href.length - first.href.length)[0]?.href;

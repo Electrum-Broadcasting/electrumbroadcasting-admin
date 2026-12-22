@@ -107,7 +107,7 @@ test("shell renders only the page before identity loads and never during server 
   const { CivicShell } = load("components/admin/CivicShell.tsx", {
     "next/link": ({ children }) => children,
     "next/navigation": { usePathname: () => "/oakland/places" },
-    "@/app/admin/(auth)/actions": { logoutAction: () => {} },
+    "@/app/admin/(auth)/actions": { logoutAction: "/logout-test" },
     "@/components/admin/AdminNav": { AdminNav: () => React.createElement("nav") },
     "@/components/admin/AdminShell": { ROLE_DISPLAY: {} },
     "@/components/admin/CityContextSelector": { CityContextSelector: () => null },
@@ -118,6 +118,45 @@ test("shell renders only the page before identity loads and never during server 
     React.createElement("main", null, "page")));
   assert.equal(html, "<div><div><div><main>page</main></div></div></div>");
   assert.equal(loads, 0);
+});
+
+test("civic sidebar receives only the currently resolved city", () => {
+  let activeCity = null;
+  let pathname = "/oakland/places";
+  let resolved;
+  let hook = 0;
+  const mocks = {
+    react: {
+      ...React,
+      useState: () => (++hook === 1
+        ? [{ email: "city@example.test", role: "CITY_ADMIN" }, () => {}]
+        : [activeCity, (value) => { activeCity = value; }]),
+      useEffect: () => {},
+      useCallback: (callback) => callback,
+    },
+    "next/navigation": { usePathname: () => pathname },
+    "@/app/admin/(auth)/actions": { logoutAction: "/logout-test" },
+    "@/components/admin/AdminNav": { AdminNav: ({ cityId }) => React.createElement("nav", { "data-city": cityId ?? "none" }) },
+    "@/components/admin/AdminShell": { ROLE_DISPLAY: {} },
+    "@/components/admin/CityContextSelector": { CityContextSelector: ({ onResolvedCityChange }) => {
+      resolved = onResolvedCityChange;
+      return null;
+    } },
+    "@/components/ui/button": { Button: () => null },
+    "@/lib/admin/shellIdentity": { loadShellIdentity: async () => null },
+  };
+  const { CivicShell } = load("components/admin/CivicShell.tsx", mocks);
+  const render = () => {
+    hook = 0;
+    return renderToStaticMarkup(React.createElement(CivicShell, { title: "Places" }, "page"));
+  };
+  assert.match(render(), /data-city="none"/);
+  resolved({ id: "oakland-id", slug: "oakland", name: "Oakland" });
+  assert.match(render(), /data-city="oakland-id"/);
+  pathname = "/seattle/places";
+  assert.match(render(), /data-city="none"/);
+  resolved({ id: "seattle-id", slug: "seattle", name: "Seattle" });
+  assert.match(render(), /data-city="seattle-id"/);
 });
 
 test("shell ownership covers Place list, create and edit but not public detail or identity", () => {

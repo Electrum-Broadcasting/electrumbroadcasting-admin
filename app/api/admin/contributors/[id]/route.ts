@@ -140,6 +140,13 @@ export async function DELETE(
   request: Request,
   { params }: { params: { id: string } }
 ) {
+  if (process.env.CONTRIBUTOR_DELETE_ENABLED !== "true") {
+    return NextResponse.json(
+      { error: "Contributor deletion is temporarily unavailable" },
+      { status: 503 },
+    );
+  }
+
   const admin = await getAdminContext();
   if (!canManageContributors(admin.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });

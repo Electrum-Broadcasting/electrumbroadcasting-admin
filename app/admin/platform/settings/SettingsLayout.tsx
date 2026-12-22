@@ -26,7 +26,7 @@ export default function SettingsLayout({
   return (
     <div className="flex flex-col gap-5 lg:flex-row">
       <aside className="h-fit shrink-0 rounded-lg border border-border bg-card p-4 shadow-sm lg:sticky lg:top-6 lg:w-64">
-        <h2 className="mb-3 text-base font-semibold tracking-tight">CEO Settings</h2>
+        <h2 className="mb-3 text-base font-semibold tracking-tight">Platform Settings</h2>
         <nav aria-label="Platform settings" className="flex gap-1 overflow-x-auto lg:flex-col">
           {SECTIONS.map((s) => (
             <button

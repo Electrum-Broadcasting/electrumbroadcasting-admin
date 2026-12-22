@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { getAdminContext } from "@/lib/admin/context";
 import { resolveAdministrativeCityContext } from "@/lib/admin/cityCookie";
 
@@ -15,7 +16,14 @@ export default async function AdminLandingPage() {
 
     case "CITY_ADMIN": {
       if (city_ids.length === 0) {
-        redirect("/login?error=No city assigned");
+        return (
+          <AdminShell email={admin.email} role={role} title="City Administration">
+            <p role="status">
+              Your account is active, but no cities are currently assigned.
+              Please contact a Platform Administrator.
+            </p>
+          </AdminShell>
+        );
       }
       const resolved = await resolveAdministrativeCityContext(
         auth_uid,
@@ -28,7 +36,15 @@ export default async function AdminLandingPage() {
       if (resolved.outcome === "RESOLVED") {
         redirect(`/admin/city/${resolved.city.id}/pages`);
       }
-      redirect("/login?error=No city assigned");
+      return (
+        <AdminShell email={admin.email} role={role} title="City Administration">
+          <p role="alert">
+            {resolved.outcome === "LOOKUP_FAILED"
+              ? "Unable to load your assigned cities. Please try again later."
+              : "Your assigned cities could not be resolved. Please contact a Platform Administrator."}
+          </p>
+        </AdminShell>
+      );
     }
 
     case "EDITOR":

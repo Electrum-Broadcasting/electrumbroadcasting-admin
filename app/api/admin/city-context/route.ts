@@ -54,6 +54,19 @@ export async function GET(request: Request) {
     );
   }
 
+  if (resolution.outcome === "LOOKUP_FAILED") {
+    return NextResponse.json({ error: "Unable to resolve City Context" }, { status: 500 });
+  }
+  if (resolution.outcome === "NOT_FOUND") {
+    return NextResponse.json({ error: "City not found" }, { status: 404 });
+  }
+  if (resolution.outcome === "FORBIDDEN") {
+    return NextResponse.json({ error: "City access denied" }, { status: 403 });
+  }
+  if (resolution.outcome === "UNAUTHENTICATED") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const eligibleCities = (citiesResult.data ?? [])
     .filter((city) => typeof city.id === "string")
     .map((city) => ({
