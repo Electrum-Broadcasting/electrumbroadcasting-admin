@@ -115,8 +115,25 @@ in the dashboard; the Site URL remains the fallback for other Auth flows.
 
 The admin Contributor DELETE API returns `503` unless the server-only
 `CONTRIBUTOR_DELETE_ENABLED` setting is exactly `true`. Keep it unset or false
-for Nav/Auth-only releases. This guard protects only that application route; it
-does not block direct service-role/database callers or older deployments.
+until deletion is separately authorized. This guard protects only that
+application route; it does not block direct service-role/database callers or
+older deployments.
+
+Contributor soft deletion uses the signed-in admin session to request a
+60-second, single-use authorization, then passes it to the service-only delete
+RPC in the `x-admin-delete-authorization` header. The database stores only its
+hash and rechecks the admin, contributor, and reason when consuming it. Redact
+this header and credentials from gateway, proxy, and application logs.
+Before applying the reconciliation migration, establish independent deletion
+controls covering older deployments, direct service-role calls, and database
+access. Apply the migration first, confirm the PostgREST schema
+cache has refreshed (or issue `NOTIFY pgrst, 'reload schema';` after commit),
+then deploy the updated route. Keep deletion disabled until separately
+authorized and gateway controls and redaction are verified.
+
+For application rollback, disable contributor deletion before restoring an
+older deployment. Keep the migrated database and its permissions; do not restore
+legacy grants. Re-enable deletion only after a compatible route is restored.
 4. Running the Apps
 Public UI
 Code

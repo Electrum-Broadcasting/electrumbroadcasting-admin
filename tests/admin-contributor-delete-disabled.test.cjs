@@ -10,6 +10,7 @@ test("Contributor DELETE is disabled by default before admin or database access"
   delete process.env.CONTRIBUTOR_DELETE_ENABLED;
   let adminLookups = 0;
   let databaseClients = 0;
+  let sessionClients = 0;
   const filename = path.resolve(__dirname, "../app/api/admin/contributors/[id]/route.ts");
   const loaded = new Module(filename, module);
   loaded.filename = filename;
@@ -25,6 +26,9 @@ test("Contributor DELETE is disabled by default before admin or database access"
     }
     if (request === "@/lib/admin/context") {
       return { getAdminContext: async () => { adminLookups++; return {}; } };
+    }
+    if (request === "@/lib/supabase/server") {
+      return { createSupabaseServerClient: () => { sessionClients++; return {}; } };
     }
     if (request === "@/lib/supabase/env") {
       return { SUPABASE_SERVICE_ROLE_KEY: "synthetic", SUPABASE_URL: "http://127.0.0.1" };
@@ -59,6 +63,7 @@ test("Contributor DELETE is disabled by default before admin or database access"
     });
     assert.equal(adminLookups, 0);
     assert.equal(databaseClients, 0);
+    assert.equal(sessionClients, 0);
   } finally {
     if (original === undefined) delete process.env.CONTRIBUTOR_DELETE_ENABLED;
     else process.env.CONTRIBUTOR_DELETE_ENABLED = original;

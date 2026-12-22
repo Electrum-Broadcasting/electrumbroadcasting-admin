@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getAdminContext } from "@/lib/admin/context";
 import { SUPABASE_SERVICE_ROLE_KEY, SUPABASE_URL } from "@/lib/supabase/env";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 function canManageContributors(role: string) {
   return role === "CEO" || role === "PLATFORM_ADMIN";
@@ -162,8 +163,24 @@ export async function DELETE(
         ? body.reason.trim().slice(0, 500) || null
         : null;
 
-    // Soft delete only: the RPC sets deleted_at/deleted_by, deactivates, and logs atomically.
-    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const sessionClient = createSupabaseServerClient();
+    const { data: authorization, error: authorizationError } = await sessionClient.rpc(
+      "admin_prepare_contributor_soft_delete",
+      { p_contributor_id: params.id, p_reason: reason }
+    );
+    if (authorizationError) {
+      console.error("Failed to authorize contributor soft delete");
+      return NextResponse.json({ error: "Failed to authorize contributor deletion" }, { status: 500 });
+    }
+    if (typeof authorization !== "string" || !/^[0-9a-f]{64}$/.test(authorization)) {
+      console.error("Contributor soft delete authorization returned an invalid token");
+      return NextResponse.json({ error: "Failed to authorize contributor deletion" }, { status: 500 });
+    }
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { "x-admin-delete-authorization": authorization } },
+    });
     const { error } = await supabase.rpc("admin_soft_delete_contributor", {
       p_contributor_id: params.id,
       p_actor_user_id: admin.user_id,
@@ -172,7 +189,7 @@ export async function DELETE(
       p_reason: reason,
     });
     if (error) {
-      console.error("Failed to soft delete contributor:", error);
+      console.error("Failed to soft delete contributor");
       const notFound = /not found|already deleted/i.test(error.message);
       return NextResponse.json(
         { error: notFound ? "Contributor not found or already deleted" : "Failed to delete contributor" },
@@ -181,8 +198,8 @@ export async function DELETE(
     }
 
     return NextResponse.json({ success: true });
-  } catch (error) {
-    console.error("Contributor soft delete failed:", error);
+  } catch {
+    console.error("Contributor soft delete failed");
     return NextResponse.json(
       { error: "Failed to delete contributor" },
       { status: 500 }

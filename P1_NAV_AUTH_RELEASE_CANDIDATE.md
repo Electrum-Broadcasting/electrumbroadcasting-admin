@@ -1,5 +1,8 @@
 # P1 Nav/Auth Release Candidate
 
+This document records the earlier Nav/Auth-only candidate and does not describe
+later integration candidates based on it.
+
 This candidate is based on production commit `896deeb76e4c439d1e6217cd86cb8c8c77d13ddf`.
 It carries the tested Nav/Auth UI and city-context changes, focused tests, and a
 default-off guard on the Contributor DELETE API route. It contains no pending
