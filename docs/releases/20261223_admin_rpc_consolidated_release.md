@@ -199,3 +199,32 @@ All production outcomes are **PENDING**: SQL execution, post-commit database
 checks, PostgREST verification, application deployment, route gate check,
 provisioning resumption, and recovery verification. No production SQL, push,
 deployment, or migration-ledger change has been performed for this package.
+
+## Production Authorization — 23 December 2026
+
+**Authorization status:** CONDITIONAL GO
+**Execution status:** NOT EXECUTED
+
+- **Sole operator:** @ElectrumBroadcasting
+- **Production project:** `qrzmaawstnmwytshwpon`
+- **Release commit:** `3dacc1d`
+- **Approved artifact:** `supabase/releases/20261223_admin_rpc_consolidated_release.sql`
+- **Approved SHA-256:** `c7df8540bb468982bd529436ef874827d38b02288f24628d972583ae4a06efa0`
+- **Backup recovery point:** 2026-12-23 10:23:54 UTC
+- **Restore option:** Visible in Supabase dashboard
+- **Recovery risks:** Accepted; restoration untested, RTO unverified, potential post-backup data loss acknowledged
+- **CEO account:** Confirmed in `auth.users` and `public.admin_users`; relationship intact; no changes authorized
+- **Contributor provisioning:** Paused; no Contributors will be added
+- **Residual authority:** Accepted only as documented in the release record
+- **service_role:** No broad revocation authorized
+
+### Execution conditions
+
+1. Confirm live production preconditions before execution.
+2. Execute the consolidated SQL artifact once, and only once.
+3. Do not execute `20261219000000_admin_rpc_reconciliation.sql` separately.
+4. Do not use `supabase db push` or modify historical migration records.
+5. Verify database postconditions before deploying the compatible application.
+6. Stop if any precondition or postcondition fails.
+
+**Production execution remains pending until live preconditions pass.**
