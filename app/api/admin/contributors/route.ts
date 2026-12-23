@@ -12,30 +12,35 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 async function rollbackContributorProvisioning(
-  contributorId: string,
-  authUserId: string | null
+  operationId: string,
+  rollbackToken: string
 ) {
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-  let succeeded = true;
+  const { data, error } = await supabase.rpc(
+    "admin_rollback_contributor_provisioning",
+    {
+      p_operation_id: operationId,
+      p_rollback_token: rollbackToken,
+    }
+  );
+  if (
+    error ||
+    !isRecord(data) ||
+    data.rolled_back !== true
+  ) {
+    console.error("Failed to roll back Contributor provisioning:", error ?? data);
+    return false;
+  }
 
-  if (authUserId) {
-    const { error } = await supabase.auth.admin.deleteUser(authUserId);
-    if (error) {
-      console.error("Failed to remove Contributor Auth user after provisioning failure:", error);
-      succeeded = false;
+  if (typeof data.auth_user_id === "string") {
+    const { error: authDeleteError } = await supabase.auth.admin.deleteUser(data.auth_user_id);
+    if (authDeleteError) {
+      console.error("Failed to remove operation-created Contributor Auth user:", authDeleteError);
+      return false;
     }
   }
 
-  const { error } = await supabase
-    .from("contributors")
-    .delete()
-    .eq("id", contributorId);
-  if (error) {
-    console.error("Failed to remove Contributor profile after provisioning failure:", error);
-    succeeded = false;
-  }
-
-  return succeeded;
+  return true;
 }
 
 type ContributorSafety = {
@@ -192,40 +197,50 @@ export async function POST(request: Request) {
       if (pageData.users.length < 1000) break;
     }
 
-    const { data, error } = await supabase
-      .from("contributors")
-      .insert({
-        display_name: displayName,
-        email,
-        bio,
-        city_id: cityId,
-        avatar_url: avatarUrl,
-        is_active: isActive,
-        updated_by: admin.user_id,
-      })
-      .select("id, display_name, email, bio, avatar_url, city_id, is_active")
-      .single();
+    const { data: provisioning, error: provisioningError } = await supabase.rpc(
+      "admin_begin_contributor_provisioning",
+      {
+        p_display_name: displayName,
+        p_email: email,
+        p_bio: bio,
+        p_city_id: cityId,
+        p_avatar_url: avatarUrl,
+        p_is_active: isActive,
+        p_actor_admin_id: admin.id,
+        p_actor_user_id: admin.user_id,
+      }
+    );
 
-    if (error) {
-      console.error("Failed to create contributor:", error);
+    if (
+      provisioningError ||
+      !isRecord(provisioning) ||
+      typeof provisioning.operation_id !== "string" ||
+      typeof provisioning.rollback_token !== "string"
+    ) {
+      console.error(
+        "Failed to begin Contributor provisioning:",
+        provisioningError ?? "Invalid provisioning response"
+      );
       return NextResponse.json(
         { error: "Failed to create contributor" },
         { status: 500 }
       );
     }
+    const operationId = provisioning.operation_id;
+    const rollbackToken = provisioning.rollback_token;
 
     const { data: invitation, error: invitationError } =
       await supabase.auth.admin.inviteUserByEmail(email, {
-        data: { account_type: "contributor" },
+        data: {
+          account_type: "contributor",
+          provisioning_operation_id: operationId,
+        },
         redirectTo: invitationCallback.toString(),
       });
 
     if (invitationError || !invitation.user) {
       console.error("Failed to invite Contributor:", invitationError);
-      const cleanedUp = await rollbackContributorProvisioning(
-        data.id,
-        invitation.user?.id ?? null
-      );
+      const cleanedUp = await rollbackContributorProvisioning(operationId, rollbackToken);
       return NextResponse.json(
         {
           error: cleanedUp
@@ -236,24 +251,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data: linkedContributor, error: linkError } = await supabase
-      .from("contributors")
-      .update({
-        auth_user_id: invitation.user.id,
-        updated_at: new Date().toISOString(),
-        updated_by: admin.user_id,
-      })
-      .eq("id", data.id)
-      .is("auth_user_id", null)
-      .select("id, display_name, email, bio, avatar_url, city_id, is_active")
-      .maybeSingle();
+    const { data: linkedContributor, error: linkError } = await supabase.rpc(
+      "admin_complete_contributor_provisioning",
+      {
+        p_operation_id: operationId,
+        p_rollback_token: rollbackToken,
+        p_auth_user_id: invitation.user.id,
+      }
+    );
 
-    if (linkError || !linkedContributor) {
+    if (linkError || !isRecord(linkedContributor)) {
       console.error("Failed to link Contributor profile to Auth user:", linkError);
-      const cleanedUp = await rollbackContributorProvisioning(
-        data.id,
-        invitation.user.id
-      );
+      const cleanedUp = await rollbackContributorProvisioning(operationId, rollbackToken);
       return NextResponse.json(
         {
           error: cleanedUp

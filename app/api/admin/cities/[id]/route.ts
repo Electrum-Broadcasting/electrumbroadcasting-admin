@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { normalizeCityDomain } from "@/lib/admin/normalizeCityDomain";
 
 export async function PATCH(
   req: Request,
@@ -13,7 +14,7 @@ export async function PATCH(
 
   const { error } = await supabase
     .from("cities")
-    .update({ name, slug, domain, status })
+    .update({ name, slug, domain: normalizeCityDomain(domain), status })
     .eq("id", cityId);
 
   if (error) {

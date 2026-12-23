@@ -116,24 +116,45 @@ in the dashboard; the Site URL remains the fallback for other Auth flows.
 The admin Contributor DELETE API returns `503` unless the server-only
 `CONTRIBUTOR_DELETE_ENABLED` setting is exactly `true`. Keep it unset or false
 until deletion is separately authorized. This guard protects only that
-application route; it does not block direct service-role/database callers or
-older deployments.
+application route and older deployments; after the Contributor safeguard SQL,
+direct API-role DELETE/TRUNCATE is denied by database grants and triggers.
 
 Contributor soft deletion uses the signed-in admin session to request a
 60-second, single-use authorization, then passes it to the service-only delete
 RPC in the `x-admin-delete-authorization` header. The database stores only its
 hash and rechecks the admin, contributor, and reason when consuming it. Redact
 this header and credentials from gateway, proxy, and application logs.
-Before applying the reconciliation migration, establish independent deletion
-controls covering older deployments, direct service-role calls, and database
-access. Apply the migration first, confirm the PostgREST schema
-cache has refreshed (or issue `NOTIFY pgrst, 'reload schema';` after commit),
-then deploy the updated route. Keep deletion disabled until separately
-authorized and gateway controls and redaction are verified.
+Keep Contributor provisioning paused during the database-first transition:
+the pre-release route performs profile cleanup directly, while the release
+route uses the operation-bound rollback RPC. Apply the consolidated SQL, verify
+its grants and PostgREST RPC availability, then deploy the compatible route.
+Keep administrative Contributor DELETE disabled throughout and after rollout.
+
+The reconciliation migration is followed by
+`20261219000001_admin_city_optional_domain.sql`: optional city domains are
+stored as NULL while the existing unique constraint remains in place. The
+The separately versioned
+`20261219000002_contributor_provisioning_delete_control.sql` adds narrowly
+scoped DELETE/TRUNCATE restrictions, Auth-cascade protection, and a
+single-use operation-bound provisioning rollback RPC. For controlled release,
+use the reviewed, ordered, single-transaction artifact
+`supabase/releases/20261223_admin_rpc_consolidated_release.sql`; it contains
+the reconciliation, optional-domain correction, and Contributor safeguard in
+that order. The source migrations remain unchanged. The final notification
+refreshes the PostgREST schema cache on commit.
+
+Do not use `supabase db push` or replay historical migrations against the
+discrepant ledger. Execute only the reviewed release artifact after separate
+production authorization. Direct SQL execution does not update the migration
+ledger; leave historical records unchanged and record execution evidence in
+`docs/releases/20261223_admin_rpc_consolidated_release.md`.
 
 For application rollback, disable contributor deletion before restoring an
 older deployment. Keep the migrated database and its permissions; do not restore
-legacy grants. Re-enable deletion only after a compatible route is restored.
+legacy grants. Do not restore `cities.domain NOT NULL` while any NULL domains
+exist. A post-commit SQL rollback is not supported by dropping these safeguards;
+use a forward correction or an explicitly approved backup restore. Re-enable
+deletion only after a compatible route is restored and separately approved.
 4. Running the Apps
 Public UI
 Code

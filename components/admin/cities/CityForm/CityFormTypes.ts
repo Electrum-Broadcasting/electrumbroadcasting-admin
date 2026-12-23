@@ -4,7 +4,7 @@ export type CityFormPayload = {
   id?: string;
   name: string;
   slug: string;
-  domain: string;
+  domain: string | null;
   status: CityStatus;
   incorporated_year: number | null;
   description: string | null;
@@ -19,7 +19,7 @@ export type CityFormValue = {
   id?: string;
   name?: string;
   slug?: string;
-  domain?: string;
+  domain?: string | null;
   status?: CityStatus;
   incorporated_year?: number | null;
   description?: string | null;

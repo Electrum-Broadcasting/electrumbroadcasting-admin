@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { normalizeCityDomain } from "@/lib/admin/normalizeCityDomain";
 
 export async function GET() {
   const supabase = createSupabaseServerClient();
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
   const { error } = await supabase.from("cities").insert({
     name,
     slug,
-    domain,
+    domain: normalizeCityDomain(domain),
     status,
   });
 

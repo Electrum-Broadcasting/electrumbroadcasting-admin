@@ -386,7 +386,7 @@ export type Database = {
           color_secondary: string | null
           country: string | null
           created_at: string | null
-          domain: string
+          domain: string | null
           electrum_year: number | null
           electrum_year_label: string | null
           founded_year: number | null
@@ -411,7 +411,7 @@ export type Database = {
           color_secondary?: string | null
           country?: string | null
           created_at?: string | null
-          domain: string
+          domain?: string | null
           electrum_year?: number | null
           electrum_year_label?: string | null
           founded_year?: number | null
@@ -436,7 +436,7 @@ export type Database = {
           color_secondary?: string | null
           country?: string | null
           created_at?: string | null
-          domain?: string
+          domain?: string | null
           electrum_year?: number | null
           electrum_year_label?: string | null
           founded_year?: number | null
@@ -4666,6 +4666,27 @@ export type Database = {
       }
     }
     Functions: {
+      admin_begin_contributor_provisioning: {
+        Args: {
+          p_actor_admin_id: string
+          p_actor_user_id: string
+          p_avatar_url: string | null
+          p_bio: string | null
+          p_city_id: string | null
+          p_display_name: string
+          p_email: string
+          p_is_active: boolean
+        }
+        Returns: Json
+      }
+      admin_complete_contributor_provisioning: {
+        Args: {
+          p_auth_user_id: string
+          p_operation_id: string
+          p_rollback_token: string
+        }
+        Returns: Json
+      }
       admin_attach_civic_media: {
         Args: {
           p_actor_admin_id: string
@@ -4790,6 +4811,13 @@ export type Database = {
           id: string
           locked: boolean
         }[]
+      }
+      admin_rollback_contributor_provisioning: {
+        Args: {
+          p_operation_id: string
+          p_rollback_token: string
+        }
+        Returns: Json
       }
       admin_get_stories:
         | {

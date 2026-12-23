@@ -47,7 +47,7 @@ BEGIN
     SET
         name = v_name,
         slug = v_slug,
-        domain = COALESCE(v_domain, ''),
+        domain = NULLIF(v_domain, ''),
         status = v_status,
         incorporated_year = v_incorporated_year,
         country = v_country,

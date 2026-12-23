@@ -35,7 +35,7 @@ BEGIN
         state_province, latitude, longitude, population, updated_by, updated_at
     )
     VALUES (
-        name, slug, COALESCE(domain, ''), status, incorporated_year, country,
+        name, slug, NULLIF(domain, ''), status, incorporated_year, country,
         state_province, latitude, longitude, population, auth.uid(), now()
     )
     RETURNING id INTO v_city_id;

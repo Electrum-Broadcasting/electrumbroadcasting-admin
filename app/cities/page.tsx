@@ -13,7 +13,7 @@ interface City {
   created_at: string;
   updated_at: string;
   slug: string;
-  domain: string;
+  domain: string | null;
 }
 
 export default async function CitiesIndexPage() {
@@ -62,7 +62,7 @@ export default async function CitiesIndexPage() {
               </p>
               <p>
                 <span className="font-medium">Domain:</span>{" "}
-                {city.domain}
+                {city.domain ?? "—"}
               </p>
             </div>
           </Link>
