@@ -92,6 +92,8 @@ export default function BrandSettingsSection() {
   const [loading, setLoading] = useState(true);
   const [savingLogo, setSavingLogo] = useState(false);
   const [error, setError] = useState("");
+  const [initializedLogoAdapter, setInitializedLogoAdapter] =
+    useState<ThemeProtectionHandle["adapter"] | null>(null);
   const protection: ThemeProtectionHandle = useThemeProtection(
     "theme:global",
     true,
@@ -104,7 +106,9 @@ export default function BrandSettingsSection() {
       brand.draft.logo_asset_id,
       brand.published.logo_asset_id,
     );
+    setInitializedLogoAdapter(protection.adapter);
   }, [brand, protection.adapter, protection.ready]);
+  const logoReady = protection.ready && initializedLogoAdapter === protection.adapter;
 
   useEffect(() => {
     let active = true;
@@ -168,7 +172,7 @@ export default function BrandSettingsSection() {
 
   const uploadLogo = useCallback(async (file: File | undefined) => {
     if (!file) return;
-    if (!protection.ready || !protection.adapter.canStart("logo-upload") ||
+    if (!logoReady || !protection.adapter.canStart("logo-upload") ||
         !protection.adapter.canStart("logo-association")) return;
     protection.adapter.beginLogoUpload();
     const formData = new FormData();
@@ -217,10 +221,10 @@ export default function BrandSettingsSection() {
     } finally {
       window.clearTimeout(timeout);
     }
-  }, [protection.adapter, protection.ready, publishedLogoAssetId]);
+  }, [logoReady, protection.adapter, publishedLogoAssetId]);
 
   async function saveLogo() {
-    if (!protection.ready || !protection.adapter.canStart("logo-association")) return;
+    if (!logoReady || !protection.adapter.canStart("logo-association")) return;
     const submittedLogoId = draftLogoAssetId || null;
     protection.adapter.beginLogoAssociation();
     setSavingLogo(true);
@@ -288,7 +292,7 @@ export default function BrandSettingsSection() {
               accept="image/jpeg,image/png,image/webp,image/gif"
               onChange={(event) => void uploadLogo(event.target.files?.[0])}
               disabled={
-                !protection.ready ||
+                !logoReady ||
                 protection.saving ||
                 !protection.adapter.canStart("logo-upload") ||
                 !protection.adapter.canStart("logo-association")
@@ -302,7 +306,7 @@ export default function BrandSettingsSection() {
               onClick={() => void saveLogo()}
               disabled={
                 savingLogo ||
-                !protection.ready ||
+                !logoReady ||
                 protection.saving ||
                 !protection.adapter.canStart("logo-association")
               }
